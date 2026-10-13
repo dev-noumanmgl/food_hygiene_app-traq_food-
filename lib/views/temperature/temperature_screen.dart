@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:food_hygiene_app/core/colors/app_colors.dart';
+import 'package:food_hygiene_app/core/widgets/app_widgets.dart';
 import 'package:food_hygiene_app/data/models/temperature_model.dart';
 import 'package:food_hygiene_app/view_models/temperature_view_model.dart';
 import 'package:provider/provider.dart';
@@ -18,11 +19,18 @@ class _TemperatureScreenState extends State<TemperatureScreen> {
   DateTime _selectedDate = DateTime.now();
   List<TemperatureRecord> _records = [];
   final TextEditingController _tempController = TextEditingController();
+  final TextEditingController _notesController = TextEditingController();
+  final TextEditingController _locationController = TextEditingController();
+  final TextEditingController _correctiveController = TextEditingController();
+  String _checkShift = 'Morning';
   Map<String, String> _devices = {};
 
   @override
   void dispose() {
     _tempController.dispose();
+    _notesController.dispose();
+    _locationController.dispose();
+    _correctiveController.dispose();
     super.dispose();
   }
 
@@ -64,17 +72,11 @@ class _TemperatureScreenState extends State<TemperatureScreen> {
     final viewModel = context.watch<TemperatureViewModel>();
 
     return Scaffold(
-      backgroundColor: AppColors.backgroundGrey,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          "Temperatures",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: AppColors.primaryBlue,
+        title: const Text('Temperature Control'),
         leading: IconButton(
-          icon: const Icon(CupertinoIcons.back, color: Colors.white),
+          icon: const Icon(CupertinoIcons.back),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -98,73 +100,21 @@ class _TemperatureScreenState extends State<TemperatureScreen> {
   }
 
   Widget _buildHeaderSection(ThemeData theme) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      color: AppColors.primaryBlue,
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Recorded on',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withOpacity(0.8),
-                ),
-              ),
-              GestureDetector(
-                onTap: () async {
-                  final date = await showDatePicker(
-                    context: context,
-                    initialDate: _selectedDate,
-                    firstDate: DateTime.now().subtract(
-                      const Duration(days: 180),
-                    ),
-                    lastDate: DateTime.now().add(const Duration(days: 1)),
-                    builder: (context, child) => _buildDialogTheme(child),
-                  );
-                  if (date != null) {
-                    setState(() => _selectedDate = date);
-                    _loadRecords();
-                  }
-                },
-                child: Row(
-                  children: [
-                    Text(
-                      DateFormat('dd/MM/yyyy').format(_selectedDate),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.edit, color: Colors.white, size: 18),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Done at',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withOpacity(0.8),
-                ),
-              ),
-              Text(
-                DateFormat('HH:mm').format(DateTime.now()),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return ScreenMetaHeader(
+      selectedDate: _selectedDate,
+      onDateTap: () async {
+        final date = await showDatePicker(
+          context: context,
+          initialDate: _selectedDate,
+          firstDate: DateTime.now().subtract(const Duration(days: 180)),
+          lastDate: DateTime.now().add(const Duration(days: 1)),
+          builder: (context, child) => _buildDialogTheme(child),
+        );
+        if (date != null) {
+          setState(() => _selectedDate = date);
+          _loadRecords();
+        }
+      },
     );
   }
 
@@ -172,15 +122,9 @@ class _TemperatureScreenState extends State<TemperatureScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.cardBorder),
       ),
       margin: const EdgeInsets.all(16),
       child: Column(
@@ -246,33 +190,39 @@ class _TemperatureScreenState extends State<TemperatureScreen> {
   }
 
   Widget _buildRecordsSection(ThemeData theme) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: _selectedDevice == null
-          ? _buildEmptyState(theme, 'Select an equipment to view records')
+          ? EmptyStateView(
+              icon: Icons.thermostat_outlined,
+              title: 'Select equipment',
+              message: 'Choose a unit above to view temperature checks.',
+            )
           : _records.isEmpty
-              ? _buildEmptyState(theme, 'No records found for selected date')
+              ? EmptyStateView(
+                  icon: Icons.assignment_outlined,
+                  title: 'No records',
+                  message: 'No checks for this date yet.',
+                  actionLabel: 'Add check',
+                  onAction: _showRecordDialog,
+                )
               : Column(
                   children: _records.map((record) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: _TemperatureRecordCard(
-                        record: record,
-                        onEdit: () => _showEditDialog(record),
-                      ),
+                    return RecordDataCard(
+                      title: record.deviceName,
+                      subtitle: [
+                        if (record.checkShift != null) record.checkShift!,
+                        if (record.location != null) record.location!,
+                        if (record.notes != null && record.notes!.isNotEmpty)
+                          record.notes!,
+                      ].where((e) => e.isNotEmpty).join(' · '),
+                      isCompliant: record.isCompliant,
+                      statusLabel: record.formattedTemperature,
+                      meta: [
+                        DateFormat('dd MMM · HH:mm').format(record.timestamp),
+                        record.deviceType,
+                      ],
+                      onEdit: () => _showEditDialog(record),
                     );
                   }).toList(),
                 ),
@@ -349,224 +299,182 @@ class _TemperatureScreenState extends State<TemperatureScreen> {
   }
 
   void _showRecordDialog() {
+    _tempController.clear();
+    _notesController.clear();
+    _locationController.clear();
+    _correctiveController.clear();
+    _checkShift = 'Morning';
+
     showDialog(
       context: context,
       builder: (context) {
-        _tempController.clear();
-
-        return Dialog(
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 24,
-          ),
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.8,
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Save temperature records',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.darkGrey,
-                        ),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Equipment: ${_selectedDevice!}',
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Type: ${_devices[_selectedDevice]}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.mediumGrey,
-                        ),
-                  ),
-                  const SizedBox(height: 24),
-                  TextFormField(
-                    controller: _tempController,
-                    keyboardType: TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: 'Temperature (°C)',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: AppColors.lightGrey),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      suffixText: '°C',
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please enter temperature';
-                      }
-                      if (double.tryParse(value) == null) {
-                        return 'Please enter a valid number';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.85,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Date',
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        'New temperature check',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.darkGrey,
+                            ),
                       ),
-                      TextButton(
-                        onPressed: () async {
-                          final date = await showDatePicker(
-                            context: context,
-                            initialDate: _selectedDate,
-                            firstDate: DateTime.now().subtract(
-                              const Duration(days: 180),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${_selectedDevice!} · ${_devices[_selectedDevice]}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: AppColors.mediumGrey,
                             ),
-                            lastDate: DateTime.now(),
-                            builder: (context, child) => Theme(
-                              data: Theme.of(context).copyWith(
-                                colorScheme: ColorScheme.light(
-                                  primary: AppColors.primaryBlue,
-                                  onPrimary: Colors.white,
-                                  surface: Colors.white,
-                                  onSurface: Colors.black,
-                                ),
-                                dialogBackgroundColor: Colors.white,
-                              ),
-                              child: child!,
-                            ),
-                          );
-                          if (date != null) {
-                            setState(() => _selectedDate = date);
-                          }
+                      ),
+                      const SizedBox(height: 20),
+                      TextFormField(
+                        controller: _tempController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Temperature (°C)',
+                          suffixText: '°C',
+                          prefixIcon: Icon(Icons.thermostat_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _locationController,
+                        decoration: const InputDecoration(
+                          labelText: 'Location / zone',
+                          hintText: 'e.g. Walk-in fridge A',
+                          prefixIcon: Icon(Icons.place_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        value: _checkShift,
+                        decoration: const InputDecoration(
+                          labelText: 'Check shift',
+                          prefixIcon: Icon(Icons.schedule_outlined),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'Morning', child: Text('Morning')),
+                          DropdownMenuItem(value: 'Afternoon', child: Text('Afternoon')),
+                          DropdownMenuItem(value: 'Evening', child: Text('Evening')),
+                          DropdownMenuItem(value: 'Night', child: Text('Night')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setDialogState(() => _checkShift = v);
                         },
-                        child: Row(
-                          children: [
-                            Text(
-                              DateFormat('dd/MM/yyyy').format(_selectedDate),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(color: AppColors.darkGrey),
-                            ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              Icons.calendar_today,
-                              size: 20,
-                              color: AppColors.primaryBlue,
-                            ),
-                          ],
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _notesController,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          labelText: 'Notes',
+                          hintText: 'Observations, probe used, etc.',
+                          prefixIcon: Icon(Icons.notes_outlined),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            side: BorderSide(color: AppColors.mediumGrey),
-                          ),
-                          onPressed: () => Navigator.pop(context),
-                          child: Text(
-                            'Cancel',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
-                                ?.copyWith(color: AppColors.darkGrey),
-                          ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _correctiveController,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          labelText: 'Corrective action (if non-compliant)',
+                          hintText: 'e.g. Adjusted thermostat, discarded stock',
+                          prefixIcon: Icon(Icons.build_outlined),
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primaryBlue,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
+                      const SizedBox(height: 12),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Record date'),
+                        subtitle: Text(DateFormat('dd/MM/yyyy').format(_selectedDate)),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.calendar_today, color: AppColors.primaryBlue),
                           onPressed: () async {
-                            if (_tempController.text.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Please enter temperature'),
-                                ),
-                              );
-                              return;
-                            }
-
-                            final temp = double.tryParse(_tempController.text);
-                            if (temp == null) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Please enter valid temperature',
-                                  ),
-                                ),
-                              );
-                              return;
-                            }
-
-                            try {
-                              final viewModel =
-                                  context.read<TemperatureViewModel>();
-                              await viewModel.addTemperatureRecord(
-                                deviceName: _selectedDevice!,
-                                temperature: temp,
-                                recordedBy: 'Current User',
-                                deviceType: _devices[_selectedDevice]!,
-                                customTimestamp: _selectedDate,
-                              );
-                              await _loadRecords();
-                              if (mounted) {
-                                Navigator.pop(context);
-                              }
-                            } catch (e) {
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Error: ${e.toString()}'),
-                                  ),
-                                );
-                              }
+                            final date = await showDatePicker(
+                              context: context,
+                              initialDate: _selectedDate,
+                              firstDate: DateTime.now().subtract(const Duration(days: 180)),
+                              lastDate: DateTime.now(),
+                            );
+                            if (date != null) {
+                              setState(() => _selectedDate = date);
+                              setDialogState(() {});
                             }
                           },
-                          child: Text(
-                            'Save',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
-                                ?.copyWith(color: Colors.white),
-                          ),
                         ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.pop(context),
+                              child: const Text('Cancel'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: () async {
+                                final temp = double.tryParse(_tempController.text);
+                                if (temp == null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Enter a valid temperature')),
+                                  );
+                                  return;
+                                }
+                                try {
+                                  final viewModel = context.read<TemperatureViewModel>();
+                                  await viewModel.addTemperatureRecord(
+                                    deviceName: _selectedDevice!,
+                                    temperature: temp,
+                                    recordedBy: 'Current User',
+                                    deviceType: _devices[_selectedDevice]!,
+                                    customTimestamp: _selectedDate,
+                                    notes: _notesController.text.trim().isEmpty
+                                        ? null
+                                        : _notesController.text.trim(),
+                                    location: _locationController.text.trim().isEmpty
+                                        ? null
+                                        : _locationController.text.trim(),
+                                    correctiveAction: _correctiveController.text.trim().isEmpty
+                                        ? null
+                                        : _correctiveController.text.trim(),
+                                    checkShift: _checkShift,
+                                  );
+                                  await _loadRecords();
+                                  if (mounted) Navigator.pop(context);
+                                } catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('Error: $e')),
+                                    );
+                                  }
+                                }
+                              },
+                              child: const Text('Save check'),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );

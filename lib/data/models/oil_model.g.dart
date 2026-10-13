@@ -28,13 +28,16 @@ class OilRecordAdapter extends TypeAdapter<OilRecord> {
       signaturePath: fields[8] as String?,
       controlType: fields[9] as String,
       polarity: fields[10] as double?,
+      oilBrand: fields[11] as String?,
+      kitchenArea: fields[12] as String?,
+      filterStatus: fields[13] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, OilRecord obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(14)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -56,7 +59,13 @@ class OilRecordAdapter extends TypeAdapter<OilRecord> {
       ..writeByte(9)
       ..write(obj.controlType)
       ..writeByte(10)
-      ..write(obj.polarity);
+      ..write(obj.polarity)
+      ..writeByte(11)
+      ..write(obj.oilBrand)
+      ..writeByte(12)
+      ..write(obj.kitchenArea)
+      ..writeByte(13)
+      ..write(obj.filterStatus);
   }
 
   @override

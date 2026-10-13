@@ -13,114 +13,83 @@ class MainLayout extends StatefulWidget {
 
 class _MainLayoutState extends State<MainLayout> {
   int _selectedIndex = 0;
-  bool _enableControls = false;
+  bool _enableControls = true;
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        // If user is NOT on Dashboard, go back to Dashboard instead of exiting
-        if (_selectedIndex != 0) {
-          setState(() {
-            _selectedIndex = 0;
-          });
-          return false; // Prevent exiting the app
+    return PopScope(
+      canPop: _selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectedIndex != 0) {
+          setState(() => _selectedIndex = 0);
         }
-        return true; // Allow default back behavior if already on Dashboard
       },
       child: Scaffold(
-        backgroundColor: Colors.white,
-        appBar: _selectedIndex == 0
-            ? AppBar(
-              automaticallyImplyLeading: false,
-                centerTitle: true,
-                title: const Text(
-                  "Food Hygiene Manager",
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                ),
-                backgroundColor: AppColors.primaryBlue,
-                elevation: 0,
-                actions: [
-                  IconButton(
-                    icon: Icon(
-                      _enableControls ? Icons.lock_open : Icons.lock_outline,
-                      color: Colors.white,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _enableControls = !_enableControls;
-                      });
-                    },
-                  ),
-                ],
-              )
-            : null,
-        body: _selectedIndex == 0
-            ? DashboardContent(enableControls: _enableControls)
-            : _selectedIndex == 1
-                ? const ArchiveScreen()
-                : const ProfileScreen(),
-        bottomNavigationBar: _buildBottomNavigationBar(),
-      ),
-    );
-  }
-
-  Widget _buildBottomNavigationBar() {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            spreadRadius: 2,
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        child: BottomNavigationBar(
-          currentIndex: _selectedIndex,
-          onTap: (index) => setState(() => _selectedIndex = index),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.white,
-          selectedItemColor: AppColors.primaryBlue,
-          unselectedItemColor: Colors.grey[600],
-          selectedLabelStyle: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-          ),
-          unselectedLabelStyle: const TextStyle(fontSize: 12),
-          elevation: 10,
-          items: [
-            BottomNavigationBarItem(
-              icon: _buildNavIcon(Icons.dashboard, 0),
-              label: "Dashboard",
+        backgroundColor: AppColors.background,
+        body: IndexedStack(
+          index: _selectedIndex,
+          children: [
+            DashboardContent(
+              enableControls: _enableControls,
+              onToggleLock: () =>
+                  setState(() => _enableControls = !_enableControls),
+              isUnlocked: _enableControls,
             ),
-            BottomNavigationBarItem(
-              icon: _buildNavIcon(Icons.archive, 1),
-              label: "Archives",
-            ),
-            BottomNavigationBarItem(
-              icon: _buildNavIcon(Icons.person, 2),
-              label: "Profile",
-            ),
+            const ArchiveScreen(),
+            const ProfileScreen(),
           ],
+        ),
+        bottomNavigationBar: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.cardBorder)),
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+              child: Row(
+                children: [
+                  _navItem(0, Icons.grid_view_rounded, 'Home'),
+                  _navItem(1, Icons.inventory_2_outlined, 'Archives'),
+                  _navItem(2, Icons.person_outline_rounded, 'Profile'),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildNavIcon(IconData icon, int index) {
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        color: _selectedIndex == index
-            ? AppColors.primaryBlue.withOpacity(0.2)
-            : Colors.transparent,
+  Widget _navItem(int index, IconData icon, String label) {
+    final selected = _selectedIndex == index;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => setState(() => _selectedIndex = index),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 22,
+                color: selected ? AppColors.primary : AppColors.textTertiary,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? AppColors.primary : AppColors.textTertiary,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      child: Icon(icon, size: 24),
     );
   }
 }

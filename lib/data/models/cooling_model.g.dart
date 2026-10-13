@@ -29,13 +29,16 @@ class CoolingRecordAdapter extends TypeAdapter<CoolingRecord> {
       notes: fields[9] as String?,
       photoPath: fields[10] as String?,
       signaturePath: fields[11] as String?,
+      ambientTemperature: fields[12] as double?,
+      probeId: fields[13] as String?,
+      correctiveAction: fields[14] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, CoolingRecord obj) {
     writer
-      ..writeByte(12)
+      ..writeByte(15)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -59,7 +62,13 @@ class CoolingRecordAdapter extends TypeAdapter<CoolingRecord> {
       ..writeByte(10)
       ..write(obj.photoPath)
       ..writeByte(11)
-      ..write(obj.signaturePath);
+      ..write(obj.signaturePath)
+      ..writeByte(12)
+      ..write(obj.ambientTemperature)
+      ..writeByte(13)
+      ..write(obj.probeId)
+      ..writeByte(14)
+      ..write(obj.correctiveAction);
   }
 
   @override

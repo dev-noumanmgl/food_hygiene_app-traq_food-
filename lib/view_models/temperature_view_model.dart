@@ -36,6 +36,10 @@ class TemperatureViewModel with ChangeNotifier {
     required String recordedBy,
     required String deviceType,
     required DateTime customTimestamp,
+    String? notes,
+    String? location,
+    String? correctiveAction,
+    String? checkShift,
   }) async {
     _isLoading = true;
     notifyListeners();
@@ -47,6 +51,10 @@ class TemperatureViewModel with ChangeNotifier {
         timestamp: customTimestamp,
         recordedBy: recordedBy,
         deviceType: deviceType,
+        notes: notes,
+        location: location,
+        correctiveAction: correctiveAction,
+        checkShift: checkShift,
       );
 
       await _repository.addRecord(record);
@@ -63,6 +71,10 @@ class TemperatureViewModel with ChangeNotifier {
     TemperatureRecord record, {
     required double newTemp,
     required DateTime newTimestamp,
+    String? notes,
+    String? location,
+    String? correctiveAction,
+    String? checkShift,
   }) async {
     _isLoading = true;
     notifyListeners();
@@ -71,6 +83,10 @@ class TemperatureViewModel with ChangeNotifier {
       final updatedRecord = record.copyWith(
         temperature: newTemp,
         timestamp: newTimestamp,
+        notes: notes,
+        location: location,
+        correctiveAction: correctiveAction,
+        checkShift: checkShift,
       );
 
       await _repository.updateRecord(updatedRecord);

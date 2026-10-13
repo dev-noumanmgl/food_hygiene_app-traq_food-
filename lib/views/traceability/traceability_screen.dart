@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:food_hygiene_app/core/colors/app_colors.dart';
+import 'package:food_hygiene_app/core/widgets/app_widgets.dart';
 import 'package:food_hygiene_app/data/models/traceability_model.dart';
 import 'package:food_hygiene_app/view_models/traceability_view_model.dart';
 import 'package:image_picker/image_picker.dart';
@@ -29,9 +30,13 @@ class _TraceabilityScreenState extends State<TraceabilityScreen> {
   final TextEditingController _locationController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _quantityController = TextEditingController();
+  final TextEditingController _allergenInfoController = TextEditingController();
+  final TextEditingController _destinationController = TextEditingController();
   File? _photoFile;
   File? _signatureFile;
   DateTime? _selectedExpiryDate;
+  DateTime? _selectedReceivedDate;
   bool _isSaving = false;
   String _searchQuery = '';
 
@@ -52,6 +57,9 @@ class _TraceabilityScreenState extends State<TraceabilityScreen> {
     _locationController.dispose();
     _notesController.dispose();
     _searchController.dispose();
+    _quantityController.dispose();
+    _allergenInfoController.dispose();
+    _destinationController.dispose();
     super.dispose();
   }
 
@@ -100,17 +108,11 @@ class _TraceabilityScreenState extends State<TraceabilityScreen> {
     final viewModel = context.watch<TraceabilityViewModel>();
 
     return Scaffold(
-      backgroundColor: AppColors.backgroundGrey,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          "Product Traceability",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: AppColors.primaryBlue,
+        title: const Text('Product Traceability'),
         leading: IconButton(
-          icon: const Icon(CupertinoIcons.back, color: Colors.white),
+          icon: const Icon(CupertinoIcons.back),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -129,107 +131,63 @@ class _TraceabilityScreenState extends State<TraceabilityScreen> {
   }
 
   Widget _buildHeaderSection(ThemeData theme, TraceabilityViewModel viewModel) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          color: AppColors.primaryBlue,
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Recorded on',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withOpacity(0.8),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () async {
-                      final date = await showDatePicker(
-                        context: context,
-                        initialDate: _selectedDate,
-                        firstDate: DateTime.now().subtract(const Duration(days: 180)),
-                        lastDate: DateTime.now(),
-                        builder: (context, child) => _buildDialogTheme(child),
-                      );
-                      if (date != null) {
-                        setState(() => _selectedDate = date);
-                        _loadRecords();
-                      }
-                    },
-                    child: Row(
-                      children: [
-                        Text(
-                          DateFormat('dd/MM/yyyy').format(_selectedDate),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.edit, color: Colors.white, size: 18),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Done at',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withOpacity(0.8),
-                    ),
-                  ),
-                  Text(
-                    DateFormat('HH:mm').format(DateTime.now()),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+    return ScreenMetaHeader(
+      selectedDate: _selectedDate,
+      onDateTap: () async {
+        final date = await showDatePicker(
+          context: context,
+          initialDate: _selectedDate,
+          firstDate: DateTime.now().subtract(const Duration(days: 180)),
+          lastDate: DateTime.now(),
+          builder: (context, child) => _buildDialogTheme(child),
+        );
+        if (date != null) {
+          setState(() => _selectedDate = date);
+          _loadRecords();
+        }
+      },
+    );
+  }
+
+  bool _traceabilityIsCompliant(TraceabilityRecord record) {
+    if (record.expiryDate == null) return true;
+    return !record.expiryDate!.isBefore(
+      DateTime.now().subtract(const Duration(days: 1)),
     );
   }
 
   Widget _buildRecordsSection(TraceabilityViewModel viewModel, ThemeData theme) {
     return Expanded(
-      child: Container(
-        width: double.infinity,
-        margin: const EdgeInsets.all(16),
+      child: Padding(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
         child: viewModel.isLoading
             ? const Center(child: CircularProgressIndicator())
             : viewModel.records.isEmpty
                 ? _buildEmptyState(theme)
-                : ListView.separated(
-                    itemCount: viewModel.records.length,
-                    separatorBuilder: (context, index) => const Divider(height: 24),
-                    itemBuilder: (context, index) => _TraceabilityRecordCard(
-                      record: viewModel.records[index],
-                      onEdit: () => _showEditDialog(viewModel.records[index]),
-                      onDelete: () => _deleteRecord(viewModel.records[index]),
-                    ),
+                : ListView(
+                    children: viewModel.records.map((record) {
+                      final compliant = _traceabilityIsCompliant(record);
+                      final meta = <String>[
+                        DateFormat('dd MMM yyyy').format(record.recordDate),
+                        record.storageLocation,
+                        if (record.expiryDate != null)
+                          'Expiry ${DateFormat('dd MMM yyyy').format(record.expiryDate!)}',
+                        if (record.photoPath != null) 'Photo',
+                        if (record.signaturePath != null) 'Signature',
+                      ];
+                      return RecordDataCard(
+                        title: record.productName,
+                        subtitle:
+                            'Batch ${record.batchNumber} · ${record.supplier}',
+                        isCompliant: compliant,
+                        statusLabel: record.expiryDate != null && !compliant
+                            ? 'Expired'
+                            : null,
+                        meta: meta,
+                        onEdit: () => _showEditDialog(record),
+                        onDelete: () => _deleteRecord(record),
+                      );
+                    }).toList(),
                   ),
       ),
     );
@@ -237,38 +195,12 @@ class _TraceabilityScreenState extends State<TraceabilityScreen> {
 
   Widget _buildEmptyState(ThemeData theme) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 20),
-          Icon(
-            Icons.search_outlined,
-            size: 60,
-            color: AppColors.lightGrey,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No traceability records found',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: AppColors.mediumGrey,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryBlue,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            ),
-            onPressed: _showRecordDialog,
-            child: const Text(
-              'Add traceability record',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
+      child: EmptyStateView(
+        icon: Icons.search_outlined,
+        title: 'No traceability records',
+        message: 'No records found for this date.',
+        actionLabel: 'Add traceability record',
+        onAction: _showRecordDialog,
       ),
     );
   }
@@ -279,10 +211,14 @@ class _TraceabilityScreenState extends State<TraceabilityScreen> {
     _supplierController.clear();
     _locationController.clear();
     _notesController.clear();
+    _quantityController.clear();
+    _allergenInfoController.clear();
+    _destinationController.clear();
     _photoFile = null;
     _signatureFile = null;
     _signatureController.clear();
     _selectedExpiryDate = null;
+    _selectedReceivedDate = null;
 
     showDialog(
       context: context,
@@ -356,6 +292,14 @@ class _TraceabilityScreenState extends State<TraceabilityScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+
+                  TextFormField(
+                    controller: _quantityController,
+                    decoration: const InputDecoration(
+                      labelText: 'Quantity (Optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   
                   Row(
                     children: [
@@ -384,6 +328,51 @@ class _TraceabilityScreenState extends State<TraceabilityScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _selectedReceivedDate == null
+                              ? 'No received date set'
+                              : 'Received: ${DateFormat('dd/MM/yyyy').format(_selectedReceivedDate!)}',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          final date = await showDatePicker(
+                            context: context,
+                            initialDate: DateTime.now(),
+                            firstDate: DateTime.now().subtract(const Duration(days: 365 * 5)),
+                            lastDate: DateTime.now(),
+                          );
+                          if (date != null) {
+                            setState(() => _selectedReceivedDate = date);
+                          }
+                        },
+                        child: const Text('Set Received'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+
+                  TextFormField(
+                    controller: _allergenInfoController,
+                    decoration: const InputDecoration(
+                      labelText: 'Allergen Info (Optional)',
+                    ),
+                    maxLines: 2,
+                  ),
+                  const SizedBox(height: 16),
+
+                  TextFormField(
+                    controller: _destinationController,
+                    decoration: const InputDecoration(
+                      labelText: 'Destination (Optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   
                   TextFormField(
                     controller: _locationController,
@@ -468,6 +457,9 @@ class _TraceabilityScreenState extends State<TraceabilityScreen> {
                               }
                               
                               final viewModel = Provider.of<TraceabilityViewModel>(context, listen: false);
+                              final quantity = _quantityController.text.trim();
+                              final allergenInfo = _allergenInfoController.text.trim();
+                              final destination = _destinationController.text.trim();
                               final record = TraceabilityRecord(
                                 id: DateTime.now().millisecondsSinceEpoch.toString(),
                                 recordDate: _selectedDate,
@@ -480,6 +472,10 @@ class _TraceabilityScreenState extends State<TraceabilityScreen> {
                                 notes: _notesController.text,
                                 photoPath: _photoFile?.path,
                                 signaturePath: _signatureFile?.path,
+                                quantity: quantity.isEmpty ? null : quantity,
+                                receivedDate: _selectedReceivedDate,
+                                allergenInfo: allergenInfo.isEmpty ? null : allergenInfo,
+                                destination: destination.isEmpty ? null : destination,
                               );
                               
                               await viewModel.addRecord(record);
@@ -1042,210 +1038,6 @@ class _TraceabilityScreenState extends State<TraceabilityScreen> {
         ),
       ),
       child: child!,
-    );
-  }
-}
-
-class _TraceabilityRecordCard extends StatelessWidget {
-  final TraceabilityRecord record;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  const _TraceabilityRecordCard({
-    required this.record,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  void _showImageDialog(BuildContext context, String path) {
-    showDialog(
-      context: context,
-      builder: (_) => Dialog(
-        child: InteractiveViewer(
-          child: Image.file(
-            File(path),
-            errorBuilder: (_, __, ___) => Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.broken_image, size: 40, color: Colors.grey),
-                  Text(
-                    'Failed to load image',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.lightGrey),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  record.productName,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.edit, size: 20),
-                    onPressed: onEdit,
-                    color: AppColors.primaryBlue,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete, size: 20),
-                    onPressed: onDelete,
-                    color: Colors.red,
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Batch: ${record.batchNumber}',
-            style: theme.textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Supplier: ${record.supplier}',
-            style: theme.textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.lightGrey.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.location_on,
-                      size: 16,
-                      color: AppColors.mediumGrey,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      record.storageLocation,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.mediumGrey,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (record.expiryDate != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: record.expiryDate!.isBefore(DateTime.now())
-                        ? AppColors.errorColor.withOpacity(0.1)
-                        : AppColors.lightGrey.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.calendar_today,
-                        size: 16,
-                        color: record.expiryDate!.isBefore(DateTime.now())
-                            ? AppColors.errorColor
-                            : AppColors.mediumGrey,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        DateFormat('dd/MM/yyyy').format(record.expiryDate!),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: record.expiryDate!.isBefore(DateTime.now())
-                              ? AppColors.errorColor
-                              : AppColors.mediumGrey,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-          if (record.notes?.isNotEmpty ?? false) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Notes: ${record.notes}',
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-          if (record.photoPath != null || record.signaturePath != null) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                if (record.photoPath != null)
-                  GestureDetector(
-                    onTap: () => _showImageDialog(context, record.photoPath!),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.camera_alt,
-                          size: 16,
-                          color: AppColors.mediumGrey,
-                        ),
-                        const SizedBox(width: 4),
-                        Text('Photo', style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-                if (record.signaturePath != null)
-                  GestureDetector(
-                    onTap: () => _showImageDialog(context, record.signaturePath!),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.draw, size: 16, color: AppColors.mediumGrey),
-                        const SizedBox(width: 4),
-                        Text('Signature', style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
     );
   }
 }

@@ -37,6 +37,15 @@ class OilRecord {
   @HiveField(10)
   final double? polarity;
 
+  @HiveField(11)
+  final String? oilBrand;
+
+  @HiveField(12)
+  final String? kitchenArea;
+
+  @HiveField(13)
+  final String? filterStatus;
+
   OilRecord({
     required this.id,
     required this.fryerName,
@@ -49,6 +58,9 @@ class OilRecord {
     this.signaturePath,
     this.controlType = 'Change + cleaning',
     this.polarity,
+    this.oilBrand,
+    this.kitchenArea,
+    this.filterStatus,
   });
 
   bool get needsReplacement => usageCount >= maxUsage;
@@ -66,6 +78,9 @@ class OilRecord {
     String? signaturePath,
     String? controlType,
     double? polarity,
+    String? oilBrand,
+    String? kitchenArea,
+    String? filterStatus,
   }) {
     return OilRecord(
       id: id ?? this.id,
@@ -79,6 +94,9 @@ class OilRecord {
       signaturePath: signaturePath ?? this.signaturePath,
       controlType: controlType ?? this.controlType,
       polarity: polarity ?? this.polarity,
+      oilBrand: oilBrand ?? this.oilBrand,
+      kitchenArea: kitchenArea ?? this.kitchenArea,
+      filterStatus: filterStatus ?? this.filterStatus,
     );
   }
 
@@ -95,6 +113,9 @@ class OilRecord {
       'signaturePath': signaturePath,
       'controlType': controlType,
       'polarity': polarity,
+      'oilBrand': oilBrand,
+      'kitchenArea': kitchenArea,
+      'filterStatus': filterStatus,
       'needsReplacement': needsReplacement,
     };
   }

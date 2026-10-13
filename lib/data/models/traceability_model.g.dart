@@ -28,13 +28,17 @@ class TraceabilityRecordAdapter extends TypeAdapter<TraceabilityRecord> {
       notes: fields[8] as String?,
       photoPath: fields[9] as String?,
       signaturePath: fields[10] as String?,
+      quantity: fields[11] as String?,
+      receivedDate: fields[12] as DateTime?,
+      allergenInfo: fields[13] as String?,
+      destination: fields[14] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TraceabilityRecord obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(15)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -56,7 +60,15 @@ class TraceabilityRecordAdapter extends TypeAdapter<TraceabilityRecord> {
       ..writeByte(9)
       ..write(obj.photoPath)
       ..writeByte(10)
-      ..write(obj.signaturePath);
+      ..write(obj.signaturePath)
+      ..writeByte(11)
+      ..write(obj.quantity)
+      ..writeByte(12)
+      ..write(obj.receivedDate)
+      ..writeByte(13)
+      ..write(obj.allergenInfo)
+      ..writeByte(14)
+      ..write(obj.destination);
   }
 
   @override

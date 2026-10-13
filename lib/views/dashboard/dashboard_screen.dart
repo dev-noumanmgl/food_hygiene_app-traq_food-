@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:food_hygiene_app/core/colors/app_colors.dart';
 import 'package:food_hygiene_app/core/constants/app_assets.dart';
+import 'package:food_hygiene_app/core/widgets/app_widgets.dart';
 import 'package:food_hygiene_app/data/models/archive_model.dart';
 import 'package:food_hygiene_app/data/repositories/archive_repository.dart';
 import 'package:food_hygiene_app/views/cooling/cooling_screen.dart';
@@ -17,7 +18,15 @@ import 'package:provider/provider.dart';
 
 class DashboardContent extends StatefulWidget {
   final bool enableControls;
-  const DashboardContent({super.key, required this.enableControls});
+  final VoidCallback? onToggleLock;
+  final bool isUnlocked;
+
+  const DashboardContent({
+    super.key,
+    required this.enableControls,
+    this.onToggleLock,
+    this.isUnlocked = true,
+  });
 
   @override
   State<DashboardContent> createState() => _DashboardContentState();
@@ -28,36 +37,42 @@ class _DashboardContentState extends State<DashboardContent> {
     {
       'icon': AppAssets.receptionIcon,
       'title': 'Reception Control',
+      'subtitle': 'Goods inward checks',
       'route': '/reception',
       'dummy': false,
     },
     {
       'icon': AppAssets.temperatureIcon,
       'title': 'Temperature Control',
+      'subtitle': 'Cold chain logs',
       'route': '/temperature',
       'dummy': false,
     },
     {
       'icon': AppAssets.oilIcon,
       'title': 'Oil Tracking',
+      'subtitle': 'Fryer oil quality',
       'route': '/oil',
       'dummy': false,
     },
     {
       'icon': AppAssets.traceabilityIcon,
       'title': 'Traceability',
+      'subtitle': 'Batch & lot tracking',
       'route': '/traceability',
       'dummy': false,
     },
     {
       'icon': AppAssets.coolingIcon,
       'title': 'Cooling Process',
+      'subtitle': 'Cool-down records',
       'route': '/cooling',
       'dummy': false,
     },
     {
-      'icon': Icons.settings,
+      'icon': Icons.settings_rounded,
       'title': 'Configure Units',
+      'subtitle': 'Units & preferences',
       'route': '/configure',
       'dummy': false,
     },
@@ -81,293 +96,309 @@ class _DashboardContentState extends State<DashboardContent> {
     setState(() {
       _todayRecords = archiveRepo.getAllRecords(startDate: todayStart);
       _pendingRecords = archiveRepo.getAllRecords().then(
-        (records) => records.where((r) => !r.isCompliant).toList(),
-      );
+            (records) => records.where((r) => !r.isCompliant).toList(),
+          );
       _recentRecords = archiveRepo.getAllRecords();
     });
   }
 
+  String _timeAwareGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.only(top: 16, right: 8, left: 8),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Greeting Card
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppColors.primaryBlue, AppColors.gradientStart],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      "Good Morning!",
-                      style: TextStyle(
-                        fontSize: 20,
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      "Stay on top of your food hygiene standards",
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        _buildQuickAction(
-                          Icons.add,
-                          "New Record",
-                          onTap: () {
-                            if (!widget.enableControls) return;
-                            _showNewRecordOptions(context);
-                          },
-                        ),
-                        const SizedBox(width: 12),
-                        _buildQuickAction(
-                          Icons.history,
-                          "Recent",
-                          onTap: () {
-                            if (!widget.enableControls) return;
-                            _showRecentRecords(context);
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
+    final theme = Theme.of(context);
 
-            // Stats Row
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FutureBuilder<List<ArchiveRecord>>(
-                      future: _todayRecords,
-                      builder: (context, snapshot) {
-                        final count = snapshot.hasData
-                            ? snapshot.data!.length.toString()
-                            : '0';
-                        return GestureDetector(
-                          onTap: () => _showRecordsDialog(
-                            context,
-                            "Today's Records",
-                            _todayRecords,
-                          ),
-                          child: _buildStatCard(
-                            title: "Today's Records",
-                            count: count,
-                            color: Colors.green,
-                            icon: Icons.check_circle,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FutureBuilder<List<ArchiveRecord>>(
-                      future: _pendingRecords,
-                      builder: (context, snapshot) {
-                        final count = snapshot.hasData
-                            ? snapshot.data!.length.toString()
-                            : '0';
-                        return GestureDetector(
-                          onTap: () => _showRecordsDialog(
-                            context,
-                            "Pending Items",
-                            _pendingRecords,
-                          ),
-                          child: _buildStatCard(
-                            title: "Pending Items",
-                            count: count,
-                            color: Colors.orange,
-                            icon: Icons.pending_actions,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+    return ColoredBox(
+      color: AppColors.background,
+      child: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildTopHeader(theme),
+              const SizedBox(height: 16),
+              _buildHeroCard(theme),
+              const SizedBox(height: 16),
+              _buildStatsRow(),
+              const SizedBox(height: 22),
+              AppSectionHeader(
+                title: 'Modules',
+                subtitle: 'Daily hygiene controls',
               ),
-            ),
-            const SizedBox(height: 20),
-
-            // Control Sections Title
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    "Control Sections",
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primaryBlue,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: widget.enableControls
-                        ? () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text("Showing all control sections"),
-                              ),
-                            );
-                          }
-                        : null,
-                    child: const Text(
-                      "View All",
-                      style: TextStyle(color: AppColors.primaryBlue),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Control Section Grid
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: GridView.count(
-                crossAxisCount: 2,
+              const SizedBox(height: 12),
+              GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.2,
-                children: controlSections.map((section) {
-                  return _buildControlCard(
-                    section['icon'],
-                    section['title'],
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 1.05,
+                ),
+                itemCount: controlSections.length,
+                itemBuilder: (context, index) {
+                  final section = controlSections[index];
+                  return FeatureTile(
+                    icon: section['icon'],
+                    title: section['title'] as String,
+                    subtitle: section['subtitle'] as String,
+                    enabled: widget.enableControls,
                     onTap: widget.enableControls
-                        ? () {
-                            if (section['dummy']) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    "${section['title']} (Demo only)",
-                                  ),
-                                ),
-                              );
-                            } else {
-                              switch (section['route']) {
-                                case '/configure':
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          const SettingsScreen(),
-                                    ),
-                                  );
-                                  break;
-                                case '/cooling':
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          const CoolingScreen(),
-                                    ),
-                                  );
-                                  break;
-                                case '/traceability':
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          const TraceabilityScreen(),
-                                    ),
-                                  );
-                                  break;
-                                case '/reception':
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          const ReceptionScreen(),
-                                    ),
-                                  );
-                                  break;
-                                case '/temperature':
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          const TemperatureScreen(),
-                                    ),
-                                  );
-                                  break;
-                                case '/oil':
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const OilScreen(),
-                                    ),
-                                  );
-                                  break;
-                                default:
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        "${section['title']} (Coming soon)",
-                                      ),
-                                    ),
-                                  );
-                              }
-                            }
-                          }
+                        ? () => _onControlSectionTap(section)
                         : null,
                   );
-                }).toList(),
+                },
               ),
-            ),
-            const SizedBox(height: 16),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
+  Widget _buildTopHeader(ThemeData theme) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Dashboard',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  widget.isUnlocked
+                      ? 'All modules available'
+                      : 'Controls locked',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: widget.onToggleLock,
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.surface,
+              side: const BorderSide(color: AppColors.cardBorder),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: Icon(
+              widget.isUnlocked ? Icons.lock_open_rounded : Icons.lock_rounded,
+              color: AppColors.primary,
+              size: 20,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeroCard(ThemeData theme) {
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${_timeAwareGreeting()}',
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Review checks and add records for today.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: widget.enableControls
+                      ? () => _showNewRecordOptions(context)
+                      : null,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('New record'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: widget.enableControls
+                      ? () => _showRecentRecords(context)
+                      : null,
+                  icon: const Icon(Icons.history, size: 18),
+                  label: const Text('Recent'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsRow() {
+    return Row(
+      children: [
+        Expanded(
+          child: FutureBuilder<List<ArchiveRecord>>(
+            future: _todayRecords,
+            builder: (context, snapshot) {
+              final count =
+                  snapshot.hasData ? snapshot.data!.length.toString() : '0';
+              return StatMetricCard(
+                title: "Today's Records",
+                value: count,
+                icon: Icons.check_circle_outline_rounded,
+                accent: AppColors.success,
+                onTap: () => _showRecordsDialog(
+                  context,
+                  "Today's Records",
+                  _todayRecords,
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: FutureBuilder<List<ArchiveRecord>>(
+            future: _pendingRecords,
+            builder: (context, snapshot) {
+              final count =
+                  snapshot.hasData ? snapshot.data!.length.toString() : '0';
+              return StatMetricCard(
+                title: 'Pending Items',
+                value: count,
+                icon: Icons.pending_actions_rounded,
+                accent: AppColors.warning,
+                onTap: () => _showRecordsDialog(
+                  context,
+                  'Pending Items',
+                  _pendingRecords,
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _onControlSectionTap(Map<String, dynamic> section) {
+    if (section['dummy'] as bool) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${section['title']} (Demo only)')),
+      );
+      return;
+    }
+
+    switch (section['route'] as String) {
+      case '/configure':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const SettingsScreen()),
+        );
+        break;
+      case '/cooling':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const CoolingScreen()),
+        );
+        break;
+      case '/traceability':
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const TraceabilityScreen(),
+          ),
+        );
+        break;
+      case '/reception':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const ReceptionScreen()),
+        );
+        break;
+      case '/temperature':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const TemperatureScreen()),
+        );
+        break;
+      case '/oil':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const OilScreen()),
+        );
+        break;
+      default:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${section['title']} (Coming soon)')),
+        );
+    }
+  }
+
   void _showNewRecordOptions(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(16),
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                "Create New Record",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.cardBorder,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const AppSectionHeader(
+                title: 'Create New Record',
+                subtitle: 'Choose a record type',
               ),
               const SizedBox(height: 16),
               GridView.count(
                 shrinkWrap: true,
                 crossAxisCount: 3,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
                 children: [
                   _buildRecordTypeOption(
                     context,
                     AppAssets.receptionIcon,
-                    "Reception",
+                    'Reception',
                     () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -378,7 +409,7 @@ class _DashboardContentState extends State<DashboardContent> {
                   _buildRecordTypeOption(
                     context,
                     AppAssets.temperatureIcon,
-                    "Temperature",
+                    'Temperature',
                     () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -389,7 +420,7 @@ class _DashboardContentState extends State<DashboardContent> {
                   _buildRecordTypeOption(
                     context,
                     AppAssets.oilIcon,
-                    "Oil",
+                    'Oil',
                     () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -400,7 +431,7 @@ class _DashboardContentState extends State<DashboardContent> {
                   _buildRecordTypeOption(
                     context,
                     AppAssets.traceabilityIcon,
-                    "Traceability",
+                    'Traceability',
                     () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -411,7 +442,7 @@ class _DashboardContentState extends State<DashboardContent> {
                   _buildRecordTypeOption(
                     context,
                     AppAssets.coolingIcon,
-                    "Cooling",
+                    'Cooling',
                     () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -421,7 +452,6 @@ class _DashboardContentState extends State<DashboardContent> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
             ],
           ),
         );
@@ -436,16 +466,18 @@ class _DashboardContentState extends State<DashboardContent> {
     VoidCallback onTap,
   ) {
     return InkWell(
+      borderRadius: BorderRadius.circular(16),
       onTap: () {
-        Navigator.pop(context); // Close the bottom sheet
+        Navigator.pop(context);
         onTap();
       },
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.primaryBlue.withOpacity(0.1),
+              color: AppColors.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: Image.asset(icon, height: 24, width: 24),
@@ -453,7 +485,9 @@ class _DashboardContentState extends State<DashboardContent> {
           const SizedBox(height: 8),
           Text(
             title,
-            style: const TextStyle(fontSize: 12),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
             textAlign: TextAlign.center,
           ),
         ],
@@ -463,7 +497,8 @@ class _DashboardContentState extends State<DashboardContent> {
 
   Future<void> _showRecentRecords(BuildContext context) async {
     final records = await _recentRecords;
-    _showRecordsDialog(context, "Recent Records", Future.value(records));
+    if (!context.mounted) return;
+    _showRecordsDialog(context, 'Recent Records', Future.value(records));
   }
 
   Future<void> _showRecordsDialog(
@@ -472,79 +507,61 @@ class _DashboardContentState extends State<DashboardContent> {
     Future<List<ArchiveRecord>> recordsFuture,
   ) async {
     final records = await recordsFuture;
+    if (!context.mounted) return;
 
     showDialog(
       context: context,
       builder: (context) {
         return Dialog(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(24),
           ),
           elevation: 0,
           backgroundColor: Colors.transparent,
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
-                  blurRadius: 20,
-                  spreadRadius: 2,
-                ),
-              ],
-            ),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+          child: AppSurfaceCard(
+            padding: EdgeInsets.zero,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Header with gradient
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
+                  padding: const EdgeInsets.all(18),
+                  decoration: const BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [AppColors.primaryBlue, AppColors.gradientStart],
+                      colors: [AppColors.gradientStart, AppColors.gradientEnd],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    borderRadius: const BorderRadius.only(
+                    borderRadius: BorderRadius.only(
                       topLeft: Radius.circular(20),
                       topRight: Radius.circular(20),
                     ),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.history, color: Colors.white),
+                      const Icon(Icons.history_rounded, color: Colors.white),
                       const SizedBox(width: 12),
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-
-                // Records list
                 if (records.isEmpty)
                   Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          size: 48,
-                          color: Colors.grey.shade400,
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          "No records found",
-                          style: TextStyle(fontSize: 16, color: Colors.grey),
-                        ),
-                      ],
+                    padding: const EdgeInsets.all(8),
+                    child: EmptyStateView(
+                      icon: Icons.inbox_outlined,
+                      title: 'No records found',
+                      message: 'Records will appear here once you create them.',
                     ),
                   )
                 else
@@ -552,39 +569,24 @@ class _DashboardContentState extends State<DashboardContent> {
                     height: MediaQuery.of(context).size.height * 0.5,
                     width: double.infinity,
                     child: ListView.builder(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                       itemCount: records.length,
                       itemBuilder: (context, index) {
-                        final record = records[index];
-                        return _buildRecordListItem(context, record);
+                        return _buildRecordListItem(context, records[index]);
                       },
                     ),
                   ),
-
-                // Footer with close button
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: Colors.grey.shade200),
-                    ),
+                  decoration: const BoxDecoration(
+                    border: Border(top: BorderSide(color: AppColors.cardBorder)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primaryBlue,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
                         onPressed: () => Navigator.pop(context),
-                        child: const Text("Close"),
+                        child: const Text('Close'),
                       ),
                     ],
                   ),
@@ -603,131 +605,113 @@ class _DashboardContentState extends State<DashboardContent> {
 
     switch (record.type) {
       case ArchiveRecordType.temperature:
-        icon = Icons.thermostat;
-        color = Colors.blue;
+        icon = Icons.thermostat_rounded;
+        color = AppColors.info;
         break;
       case ArchiveRecordType.oil:
-        icon = Icons.oil_barrel;
-        color = Colors.orange;
+        icon = Icons.oil_barrel_rounded;
+        color = AppColors.warning;
         break;
       case ArchiveRecordType.reception:
-        icon = Icons.receipt;
-        color = Colors.green;
+        icon = Icons.receipt_long_rounded;
+        color = AppColors.success;
         break;
       case ArchiveRecordType.traceability:
-        icon = Icons.track_changes;
-        color = Colors.purple;
+        icon = Icons.track_changes_rounded;
+        color = AppColors.primary;
         break;
       case ArchiveRecordType.cooling:
-        icon = Icons.ac_unit;
-        color = Colors.cyan;
+        icon = Icons.ac_unit_rounded;
+        color = AppColors.accent;
         break;
     }
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      elevation: 2,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _showRecordDetails(context, record),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: color, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      record.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      record.details,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey.shade600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      DateFormat(
-                        'dd MMM yyyy - hh:mm a',
-                      ).format(record.recordDate),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                record.isCompliant ? Icons.check_circle : Icons.warning,
-                color: record.isCompliant ? Colors.green : Colors.orange,
-              ),
-            ],
+    return AppSurfaceCard(
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      padding: const EdgeInsets.all(12),
+      onTap: () => _showRecordDetails(context, record),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 22),
           ),
-        ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  record.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  record.details,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  DateFormat('dd MMM yyyy - hh:mm a').format(record.recordDate),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          StatusBadge(
+            label: record.isCompliant ? 'OK' : 'Review',
+            isSuccess: record.isCompliant,
+          ),
+        ],
       ),
     );
   }
 
   void _showRecordDetails(BuildContext context, ArchiveRecord record) {
-    Navigator.pop(context); // Close the records list dialog
+    Navigator.pop(context);
 
     showDialog(
       context: context,
       builder: (context) {
+        final headerColor =
+            record.isCompliant ? AppColors.success : AppColors.warning;
+
         return Dialog(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(24),
           ),
           elevation: 0,
           backgroundColor: Colors.transparent,
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
-                  blurRadius: 20,
-                  spreadRadius: 2,
-                ),
-              ],
-            ),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+          child: AppSurfaceCard(
+            padding: EdgeInsets.zero,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header with status indicator
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        record.isCompliant ? Colors.green : Colors.orange,
-                        record.isCompliant
-                            ? Colors.green.shade300
-                            : Colors.orange.shade300,
+                        headerColor,
+                        headerColor.withValues(alpha: 0.75),
                       ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -740,7 +724,9 @@ class _DashboardContentState extends State<DashboardContent> {
                   child: Row(
                     children: [
                       Icon(
-                        record.isCompliant ? Icons.check_circle : Icons.warning,
+                        record.isCompliant
+                            ? Icons.check_circle_rounded
+                            : Icons.warning_amber_rounded,
                         color: Colors.white,
                         size: 28,
                       ),
@@ -750,7 +736,7 @@ class _DashboardContentState extends State<DashboardContent> {
                           record.title,
                           style: const TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
                         ),
@@ -758,165 +744,136 @@ class _DashboardContentState extends State<DashboardContent> {
                     ],
                   ),
                 ),
-
-                // Content
                 Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Record type chip
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryBlue.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          record.type.toString().split('.').last,
-                          style: TextStyle(
-                            color: AppColors.primaryBlue,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
+                      StatusBadge(
+                        label: record.type.toString().split('.').last,
+                        isSuccess: true,
+                        color: AppColors.primary,
+                        background: AppColors.primary.withValues(alpha: 0.1),
                       ),
                       const SizedBox(height: 16),
-
-                      // Details section
                       const Text(
-                        "Details:",
+                        'Details',
                         style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: AppColors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       Text(
                         record.details,
-                        style: const TextStyle(fontSize: 15),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Date section
-                      const Text(
-                        "Record Date:",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: AppColors.textSecondary,
+                          height: 1.4,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Record Date',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
                       Text(
-                        DateFormat(
-                          'dd MMM yyyy - hh:mm a',
-                        ).format(record.recordDate),
+                        DateFormat('dd MMM yyyy - hh:mm a')
+                            .format(record.recordDate),
                         style: const TextStyle(fontSize: 15),
                       ),
-
-                      // Photo attachment if available
                       if (record.photoPath != null) ...[
                         const SizedBox(height: 16),
                         const Text(
-                          "Attached Photo:",
+                          'Attached Photo',
                           style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Container(
-                          height: 150,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            color: Colors.grey.shade100,
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            height: 160,
+                            width: double.infinity,
+                            color: AppColors.surfaceMuted,
                             child: Image.file(
-                              File(record.photoPath!), // Load actual image
+                              File(record.photoPath!),
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) =>
                                   Center(
-                                    child: Icon(
-                                      Icons.broken_image,
-                                      size: 48,
-                                      color: Colors.grey.shade400,
-                                    ),
-                                  ),
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  size: 48,
+                                  color: AppColors.textTertiary,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ],
-
-                      // Signature if available
                       if (record.signaturePath != null) ...[
                         const SizedBox(height: 16),
                         const Text(
-                          "Signature:",
+                          'Signature',
                           style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
-                          height: 80,
+                          height: 88,
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            color: Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(14),
+                            color: AppColors.surfaceMuted,
+                            border: Border.all(color: AppColors.cardBorder),
                           ),
                           child: record.signaturePath!.endsWith('.svg')
-                              ? SvgPicture.file(
-                                  // For SVG signatures
-                                  File(record.signaturePath!),
+                              ? SvgPicture.memory(
+                                  File(record.signaturePath!)
+                                      .readAsBytesSync(),
                                   height: 70,
                                 )
                               : Image.file(
-                                  // For PNG signatures
                                   File(record.signaturePath!),
                                   fit: BoxFit.contain,
                                   errorBuilder: (context, error, stackTrace) =>
                                       Center(
-                                        child: Icon(
-                                          Icons.broken_image,
-                                          size: 48,
-                                          color: Colors.grey.shade400,
-                                        ),
-                                      ),
+                                    child: Icon(
+                                      Icons.broken_image_outlined,
+                                      size: 48,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                  ),
                                 ),
                         ),
                       ],
                     ],
                   ),
                 ),
-
-                // Footer with close button
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: Colors.grey.shade200),
-                    ),
+                  decoration: const BoxDecoration(
+                    border: Border(top: BorderSide(color: AppColors.cardBorder)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primaryBlue,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
                         onPressed: () => Navigator.pop(context),
-                        child: const Text("Close"),
+                        child: const Text('Close'),
                       ),
                     ],
                   ),
@@ -926,121 +883,6 @@ class _DashboardContentState extends State<DashboardContent> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildQuickAction(IconData icon, String label, {VoidCallback? onTap}) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: Colors.white),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatCard({
-    required String title,
-    required String count,
-    required Color color,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Icon(icon, color: color, size: 28),
-              Text(
-                count,
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: const TextStyle(fontSize: 14, color: Colors.black87),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildControlCard(dynamic icon, String title, {VoidCallback? onTap}) {
-    return Opacity(
-      opacity: onTap != null ? 1.0 : 0.6,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4)],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                height: 60,
-                width: 60,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE8F1FC),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: icon is String
-                      ? Image.asset(icon, height: 30, width: 30)
-                      : Icon(
-                          icon as IconData,
-                          size: 30,
-                          color: AppColors.primaryBlue,
-                        ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: onTap != null ? Colors.black : Colors.grey,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

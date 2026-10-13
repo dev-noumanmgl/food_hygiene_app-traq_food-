@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:food_hygiene_app/core/colors/app_colors.dart';
+import 'package:food_hygiene_app/core/widgets/app_widgets.dart';
 import 'package:food_hygiene_app/data/models/reception_model.dart';
 import 'package:food_hygiene_app/view_models/reception_view_model.dart';
 import 'package:image_picker/image_picker.dart';
@@ -27,11 +28,17 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
   final TextEditingController _productController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _batchController = TextEditingController();
+  final TextEditingController _quantityController = TextEditingController();
+  final TextEditingController _productTempController = TextEditingController();
+  final TextEditingController _vehicleTempController = TextEditingController();
   File? _deliveryNoteFile;
   File? _signatureFile;
   bool _isCompliant = true;
   bool _isSaving = false;
   String _searchQuery = '';
+  String _packagingCondition = 'Good';
+  DateTime? _expiryDate;
 
   @override
   void initState() {
@@ -68,6 +75,10 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
     _productController.dispose();
     _notesController.dispose();
     _searchController.dispose();
+    _batchController.dispose();
+    _quantityController.dispose();
+    _productTempController.dispose();
+    _vehicleTempController.dispose();
     super.dispose();
   }
 
@@ -85,17 +96,11 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
     final viewModel = context.watch<ReceptionViewModel>();
 
     return Scaffold(
-      backgroundColor: AppColors.backgroundGrey,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          "Reception Control",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: AppColors.primaryBlue,
+        title: const Text('Reception Control'),
         leading: IconButton(
-          icon: const Icon(CupertinoIcons.back, color: Colors.white),
+          icon: const Icon(CupertinoIcons.back),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -117,112 +122,52 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
   }
 
   Widget _buildHeaderSection(ThemeData theme, ReceptionViewModel viewModel) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          color: AppColors.primaryBlue,
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Recorded on',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withOpacity(0.8),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () async {
-                      final date = await showDatePicker(
-                        context: context,
-                        initialDate: _selectedDate,
-                        firstDate: DateTime.now().subtract(
-                          const Duration(days: 180),
-                        ),
-                        lastDate: DateTime.now(),
-                        builder: (context, child) => _buildDialogTheme(child),
-                      );
-                      if (date != null) {
-                        setState(() => _selectedDate = date);
-                        _loadRecords();
-                      }
-                    },
-                    child: Row(
-                      children: [
-                        Text(
-                          DateFormat('dd/MM/yyyy').format(_selectedDate),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.edit, color: Colors.white, size: 18),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Done at',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withOpacity(0.8),
-                    ),
-                  ),
-                  Text(
-                    DateFormat('HH:mm').format(DateTime.now()),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+    return ScreenMetaHeader(
+      selectedDate: _selectedDate,
+      onDateTap: () async {
+        final date = await showDatePicker(
+          context: context,
+          initialDate: _selectedDate,
+          firstDate: DateTime.now().subtract(const Duration(days: 180)),
+          lastDate: DateTime.now(),
+          builder: (context, child) => _buildDialogTheme(child),
+        );
+        if (date != null) {
+          setState(() => _selectedDate = date);
+          _loadRecords();
+        }
+      },
     );
   }
 
   Widget _buildRecordsSection(ReceptionViewModel viewModel, ThemeData theme) {
     return Expanded(
-      child: Container(
-        width: double.infinity,
-        margin: const EdgeInsets.all(16),
+      child: Padding(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
         child: viewModel.isLoading
             ? const Center(child: CircularProgressIndicator())
             : viewModel.receptionRecords.isEmpty
-            ? _buildEmptyState(theme)
-            : ListView.separated(
-                itemCount: viewModel.receptionRecords.length,
-                separatorBuilder: (context, index) => const Divider(height: 24),
-                itemBuilder: (context, index) => _ReceptionRecordCard(
-                  record: viewModel.receptionRecords[index],
-                  onEdit: () =>
-                      _showEditDialog(viewModel.receptionRecords[index]),
-                  onDelete: () =>
-                      _deleteRecord(viewModel.receptionRecords[index]),
-                ),
-              ),
+                ? _buildEmptyState(theme)
+                : ListView(
+                    children: viewModel.receptionRecords.map((record) {
+                      final meta = <String>[
+                        DateFormat('dd MMM yyyy').format(record.recordDate),
+                        if (record.batchNumber != null &&
+                            record.batchNumber!.isNotEmpty)
+                          'Batch ${record.batchNumber}',
+                        if (record.deliveryNotePath != null) 'Delivery note',
+                        if (record.signaturePath != null) 'Signature',
+                      ];
+                      return RecordDataCard(
+                        title: record.supplierName,
+                        subtitle: record.productName,
+                        isCompliant: record.isCompliant,
+                        meta: meta,
+                        onEdit: () => _showEditDialog(record),
+                        onDelete: () => _deleteRecord(record),
+                      );
+                    }).toList(),
+                  ),
       ),
     );
   }
@@ -284,38 +229,12 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
 
   Widget _buildEmptyState(ThemeData theme) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 20),
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 60,
-            color: AppColors.lightGrey,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No reception records found',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: AppColors.mediumGrey,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryBlue,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            ),
-            onPressed: _showRecordDialog,
-            child: const Text(
-              'Add reception record',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
+      child: EmptyStateView(
+        icon: Icons.receipt_long_outlined,
+        title: 'No reception records',
+        message: 'No records found for this date.',
+        actionLabel: 'Add reception record',
+        onAction: _showRecordDialog,
       ),
     );
   }
@@ -324,10 +243,16 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
     _supplierController.clear();
     _productController.clear();
     _notesController.clear();
+    _batchController.clear();
+    _quantityController.clear();
+    _productTempController.clear();
+    _vehicleTempController.clear();
     _deliveryNoteFile = null;
     _signatureFile = null;
     _signatureController.clear();
     _isCompliant = true;
+    _packagingCondition = 'Good';
+    _expiryDate = null;
 
     showDialog(
       context: context,
@@ -342,7 +267,7 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
             ),
             backgroundColor: Colors.white,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(20),
             ),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
@@ -351,53 +276,128 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Add Reception Record',
+                    'Goods reception check',
                     style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
                       color: AppColors.darkGrey,
                     ),
                   ),
-                  const SizedBox(height: 24),
-
-                  // Supplier Name
+                  const SizedBox(height: 6),
+                  Text(
+                    'Capture delivery details for compliance',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.mediumGrey,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   TextFormField(
                     controller: _supplierController,
-                    decoration: InputDecoration(
-                      labelText: 'Supplier Name',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: AppColors.lightGrey),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
+                    decoration: const InputDecoration(
+                      labelText: 'Supplier name *',
+                      prefixIcon: Icon(Icons.local_shipping_outlined),
                     ),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Product Name
+                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _productController,
-                    decoration: InputDecoration(
-                      labelText: 'Product Name',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: AppColors.lightGrey),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
+                    decoration: const InputDecoration(
+                      labelText: 'Product name *',
+                      prefixIcon: Icon(Icons.inventory_2_outlined),
                     ),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Compliance Toggle
+                  const SizedBox(height: 12),
                   Row(
                     children: [
-                      Text('Compliant:', style: theme.textTheme.bodyMedium),
-                      const SizedBox(width: 16),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _batchController,
+                          decoration: const InputDecoration(
+                            labelText: 'Batch / lot',
+                            prefixIcon: Icon(Icons.qr_code_2_outlined),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _quantityController,
+                          decoration: const InputDecoration(
+                            labelText: 'Quantity',
+                            hintText: 'e.g. 12 kg',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _productTempController,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(
+                            labelText: 'Product °C',
+                            suffixText: '°C',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _vehicleTempController,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(
+                            labelText: 'Vehicle °C',
+                            suffixText: '°C',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _packagingCondition,
+                    decoration: const InputDecoration(
+                      labelText: 'Packaging condition',
+                      prefixIcon: Icon(Icons.inventory_outlined),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'Good', child: Text('Good')),
+                      DropdownMenuItem(value: 'Damaged', child: Text('Damaged')),
+                      DropdownMenuItem(value: 'Opened', child: Text('Opened')),
+                      DropdownMenuItem(value: 'Soiled', child: Text('Soiled')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _packagingCondition = v);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Expiry / use-by date'),
+                    subtitle: Text(
+                      _expiryDate == null
+                          ? 'Optional'
+                          : DateFormat('dd/MM/yyyy').format(_expiryDate!),
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.event_outlined, color: AppColors.primaryBlue),
+                      onPressed: () async {
+                        final date = await showDatePicker(
+                          context: context,
+                          initialDate: _expiryDate ?? DateTime.now().add(const Duration(days: 7)),
+                          firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                          lastDate: DateTime.now().add(const Duration(days: 730)),
+                        );
+                        if (date != null) setState(() => _expiryDate = date);
+                      },
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Text('Compliant', style: theme.textTheme.bodyMedium),
+                      const SizedBox(width: 12),
                       Switch(
                         value: _isCompliant,
                         onChanged: (value) =>
@@ -410,65 +410,31 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-
-                  // Notes
+                  const SizedBox(height: 8),
                   TextFormField(
                     controller: _notesController,
-                    decoration: InputDecoration(
-                      labelText: 'Notes (Optional)',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: AppColors.lightGrey),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
+                    decoration: const InputDecoration(
+                      labelText: 'Notes / non-compliance details',
+                      prefixIcon: Icon(Icons.notes_outlined),
                     ),
                     maxLines: 3,
                   ),
                   const SizedBox(height: 16),
-
-                  // Delivery Note Photo
                   _buildPhotoSection(setState, theme, isDeliveryNote: true),
                   const SizedBox(height: 16),
-
-                  // Signature Section
                   _buildSignatureSection(setState, theme),
-                  const SizedBox(height: 32),
-
-                  // Action Buttons
+                  const SizedBox(height: 24),
                   Row(
                     children: [
                       Expanded(
                         child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            side: BorderSide(color: AppColors.mediumGrey),
-                          ),
                           onPressed: () => Navigator.pop(context),
-                          child: Text(
-                            'Cancel',
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: AppColors.darkGrey,
-                            ),
-                          ),
+                          child: const Text('Cancel'),
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primaryBlue,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
                           onPressed: _isSaving
                               ? null
                               : () async {
@@ -476,25 +442,17 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
                                   try {
                                     if (_supplierController.text.isEmpty ||
                                         _productController.text.isEmpty) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
+                                      ScaffoldMessenger.of(context).showSnackBar(
                                         const SnackBar(
-                                          content: Text(
-                                            'Please fill all required fields',
-                                          ),
+                                          content: Text('Please fill required fields'),
                                         ),
                                       );
                                       return;
                                     }
                                     if (_signatureFile == null) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
+                                      ScaffoldMessenger.of(context).showSnackBar(
                                         const SnackBar(
-                                          content: Text(
-                                            'Please provide a signature',
-                                          ),
+                                          content: Text('Please provide a signature'),
                                         ),
                                       );
                                       return;
@@ -502,28 +460,46 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
 
                                     final viewModel =
                                         Provider.of<ReceptionViewModel>(
-                                          context,
-                                          listen: false,
-                                        );
+                                      context,
+                                      listen: false,
+                                    );
                                     final record = ReceptionRecord(
-                                      id: DateTime.now().millisecondsSinceEpoch
+                                      id: DateTime.now()
+                                          .millisecondsSinceEpoch
                                           .toString(),
                                       recordDate: _selectedDate,
-                                      supplierName: _supplierController.text,
-                                      productName: _productController.text,
+                                      supplierName: _supplierController.text.trim(),
+                                      productName: _productController.text.trim(),
                                       isCompliant: _isCompliant,
-                                      notes: _notesController.text,
+                                      notes: _notesController.text.trim().isEmpty
+                                          ? null
+                                          : _notesController.text.trim(),
                                       recordedBy: 'Current User',
                                       deliveryNotePath: _deliveryNoteFile?.path,
                                       signaturePath: _signatureFile?.path,
+                                      productTemperature: double.tryParse(
+                                        _productTempController.text,
+                                      ),
+                                      batchNumber: _batchController.text.trim().isEmpty
+                                          ? null
+                                          : _batchController.text.trim(),
+                                      quantity: _quantityController.text.trim().isEmpty
+                                          ? null
+                                          : _quantityController.text.trim(),
+                                      expiryDate: _expiryDate,
+                                      vehicleTemperature: double.tryParse(
+                                        _vehicleTempController.text,
+                                      ),
+                                      packagingCondition: _packagingCondition,
                                     );
 
                                     await viewModel.addRecord(record);
                                     await _loadRecords();
                                     if (mounted) Navigator.pop(context);
                                   } finally {
-                                    if (mounted)
+                                    if (mounted) {
                                       setState(() => _isSaving = false);
+                                    }
                                   }
                                 },
                           child: _isSaving
@@ -535,10 +511,7 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Text(
-                                  'Save',
-                                  style: TextStyle(color: Colors.white),
-                                ),
+                              : const Text('Save reception'),
                         ),
                       ),
                     ],
@@ -1037,204 +1010,6 @@ class _ReceptionScreenState extends State<ReceptionScreen> {
         ),
       ),
       child: child!,
-    );
-  }
-}
-
-class _ReceptionRecordCard extends StatelessWidget {
-  final ReceptionRecord record;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  const _ReceptionRecordCard({
-    required this.record,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.lightGrey),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Supplier: ${record.supplierName}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.edit, size: 20),
-                    onPressed: onEdit,
-                    color: AppColors.primaryBlue,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete, size: 20),
-                    onPressed: onDelete,
-                    color: Colors.red,
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Product: ${record.productName}',
-            style: theme.textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: record.isCompliant
-                      ? AppColors.successColor.withOpacity(0.1)
-                      : AppColors.errorColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      record.isCompliant ? Icons.check : Icons.close,
-                      size: 16,
-                      color: record.isCompliant
-                          ? AppColors.successColor
-                          : AppColors.errorColor,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      record.isCompliant ? 'Compliant' : 'Non-Compliant',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: record.isCompliant
-                            ? AppColors.successColor
-                            : AppColors.errorColor,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.lightGrey.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.calendar_today,
-                      size: 16,
-                      color: AppColors.mediumGrey,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      DateFormat('dd/MM/yyyy').format(record.recordDate),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.mediumGrey,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (record.notes?.isNotEmpty ?? false) ...[
-            const SizedBox(height: 8),
-            Text('Notes: ${record.notes}', style: theme.textTheme.bodySmall),
-          ],
-          if (record.deliveryNotePath != null ||
-              record.signaturePath != null) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                if (record.deliveryNotePath != null)
-                  GestureDetector(
-                    onTap: () =>
-                        _showImageDialog(context, record.deliveryNotePath!),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.receipt,
-                          size: 16,
-                          color: AppColors.mediumGrey,
-                        ),
-                        const SizedBox(width: 4),
-                        Text('Delivery Note', style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-                if (record.signaturePath != null)
-                  GestureDetector(
-                    onTap: () =>
-                        _showImageDialog(context, record.signaturePath!),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.draw, size: 16, color: AppColors.mediumGrey),
-                        const SizedBox(width: 4),
-                        Text('Signature', style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  void _showImageDialog(BuildContext context, String path) {
-    showDialog(
-      context: context,
-      builder: (_) => Dialog(
-        child: InteractiveViewer(
-          child: Image.file(
-            File(path),
-            errorBuilder: (_, __, ___) => Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.broken_image, size: 40, color: Colors.grey),
-                  Text(
-                    'Failed to load image',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

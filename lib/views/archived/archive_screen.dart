@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:food_hygiene_app/core/colors/app_colors.dart';
+import 'package:food_hygiene_app/core/widgets/app_widgets.dart';
 import 'package:food_hygiene_app/data/models/archive_model.dart';
 import 'package:food_hygiene_app/view_models/archive_view_model.dart';
 import 'package:provider/provider.dart';
@@ -70,19 +71,14 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     final viewModel = context.watch<ArchiveViewModel>();
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text(
-          "Archives",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Archives'),
         centerTitle: true,
-        elevation: 0,
-        backgroundColor: AppColors.primaryBlue,
         actions: [
           IconButton(
-            icon: const Icon(Icons.filter_alt, color: Colors.white),
+            icon: const Icon(Icons.filter_alt_outlined),
             onPressed: _showFilterDialog,
           ),
         ],
@@ -151,12 +147,10 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                   ? const Center(child: CircularProgressIndicator())
                   : viewModel.records.isEmpty
                       ? _buildEmptyState(theme)
-                      : ListView.separated(
+                      : ListView.builder(
                           controller: _scrollController,
                           padding: const EdgeInsets.all(16),
                           itemCount: viewModel.records.length + (_isLoadingMore ? 1 : 0),
-                          separatorBuilder: (context, index) =>
-                              const SizedBox(height: 12),
                           itemBuilder: (context, index) {
                             if (index >= viewModel.records.length) {
                               return const Center(
@@ -166,9 +160,34 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                                 ),
                               );
                             }
-                            return _ArchiveRecordCard(
-                              record: viewModel.records[index],
-                              onTap: () => _showRecordDetails(context, viewModel.records[index]),
+                            final record = viewModel.records[index];
+                            final meta = <String>[
+                              DateFormat('dd MMM yyyy · hh:mm a')
+                                  .format(record.recordDate),
+                              _typeToString(record.type),
+                              if (record.photoPath != null) 'Photo',
+                              if (record.signaturePath != null) 'Signature',
+                            ];
+                            return RecordDataCard(
+                              title: record.title,
+                              subtitle: record.details,
+                              isCompliant: record.isCompliant,
+                              meta: meta,
+                              onTap: () => _showRecordDetails(context, record),
+                              leading: Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: _getTypeColor(record.type)
+                                      .withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  _getTypeIcon(record.type),
+                                  color: _getTypeColor(record.type),
+                                  size: 20,
+                                ),
+                              ),
                             );
                           },
                         ),
@@ -181,40 +200,12 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
 
   Widget _buildEmptyState(ThemeData theme) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 20),
-          Icon(
-            Icons.archive_outlined,
-            size: 60,
-            color: AppColors.lightGrey,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No records found for selected filters',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: AppColors.mediumGrey,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryBlue,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 12),
-              ),
-            onPressed: _showFilterDialog,
-            child: const Text(
-              'Adjust Filters',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
+      child: EmptyStateView(
+        icon: Icons.archive_outlined,
+        title: 'No archived records',
+        message: 'No records match your current filters.',
+        actionLabel: 'Adjust filters',
+        onAction: _showFilterDialog,
       ),
     );
   }
@@ -607,8 +598,8 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                                             color: Colors.grey.shade100,
                                           ),
                                           child: record.signaturePath!.endsWith('.svg')
-                                              ? SvgPicture.file(
-                                                  File(record.signaturePath!),
+                                              ? SvgPicture.memory(
+                                                  File(record.signaturePath!).readAsBytesSync(),
                                                   fit: BoxFit.contain,
                                                 )
                                               : Image.file(
@@ -696,164 +687,6 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
         return 'Traceability';
       case ArchiveRecordType.cooling:
         return 'Cooling';
-    }
-  }
-}
-
-class _ArchiveRecordCard extends StatelessWidget {
-  final ArchiveRecord record;
-  final VoidCallback? onTap;
-
-  const _ArchiveRecordCard({required this.record, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: _getTypeColor(record.type).withOpacity(0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      _getTypeIcon(record.type),
-                      color: _getTypeColor(record.type),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          record.title,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          DateFormat('dd MMM yyyy - hh:mm a').format(record.recordDate),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: record.isCompliant
-                          ? Colors.green.withOpacity(0.1)
-                          : Colors.orange.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Text(
-                      record.isCompliant ? 'Compliant' : 'Pending',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: record.isCompliant ? Colors.green : Colors.orange,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                record.details,
-                style: theme.textTheme.bodyMedium,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  if (record.photoPath != null)
-                    Row(
-                      children: [
-                        const Icon(Icons.camera_alt, size: 16, color: Colors.grey),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Photo',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ],
-                    ),
-                  if (record.photoPath != null && record.signaturePath != null)
-                    const SizedBox(width: 12),
-                  if (record.signaturePath != null)
-                    Row(
-                      children: [
-                        const Icon(Icons.draw, size: 16, color: Colors.grey),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Signature',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ],
-                    ),
-                  const Spacer(),
-                  Text(
-                    'View Details',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.primaryBlue,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.arrow_forward_ios,
-                    size: 12,
-                    color: AppColors.primaryBlue,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Color _getTypeColor(ArchiveRecordType type) {
-    switch (type) {
-      case ArchiveRecordType.temperature:
-        return Colors.blue;
-      case ArchiveRecordType.oil:
-        return Colors.orange;
-      case ArchiveRecordType.reception:
-        return Colors.green;
-      case ArchiveRecordType.traceability:
-        return Colors.purple;
-      case ArchiveRecordType.cooling:
-        return Colors.cyan;
     }
   }
 

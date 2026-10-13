@@ -22,13 +22,17 @@ class TemperatureRecordAdapter extends TypeAdapter<TemperatureRecord> {
       timestamp: fields[2] as DateTime,
       recordedBy: fields[3] as String,
       deviceType: fields[4] as String,
+      notes: fields[5] as String?,
+      location: fields[6] as String?,
+      correctiveAction: fields[7] as String?,
+      checkShift: fields[8] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TemperatureRecord obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(9)
       ..writeByte(0)
       ..write(obj.deviceName)
       ..writeByte(1)
@@ -38,7 +42,15 @@ class TemperatureRecordAdapter extends TypeAdapter<TemperatureRecord> {
       ..writeByte(3)
       ..write(obj.recordedBy)
       ..writeByte(4)
-      ..write(obj.deviceType);
+      ..write(obj.deviceType)
+      ..writeByte(5)
+      ..write(obj.notes)
+      ..writeByte(6)
+      ..write(obj.location)
+      ..writeByte(7)
+      ..write(obj.correctiveAction)
+      ..writeByte(8)
+      ..write(obj.checkShift);
   }
 
   @override

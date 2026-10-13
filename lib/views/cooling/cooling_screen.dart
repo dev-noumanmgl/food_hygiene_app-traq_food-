@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:food_hygiene_app/core/colors/app_colors.dart';
+import 'package:food_hygiene_app/core/widgets/app_widgets.dart';
 import 'package:food_hygiene_app/data/models/cooling_model.dart';
 import 'package:food_hygiene_app/view_models/cooling_view_model.dart';
 import 'package:image_picker/image_picker.dart';
@@ -28,6 +29,9 @@ class _CoolingScreenState extends State<CoolingScreen> {
   final TextEditingController _finalTempController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _ambientTempController = TextEditingController();
+  final TextEditingController _probeIdController = TextEditingController();
+  final TextEditingController _correctiveActionController = TextEditingController();
   File? _photoFile;
   File? _signatureFile;
   DateTime? _startTime;
@@ -51,6 +55,9 @@ class _CoolingScreenState extends State<CoolingScreen> {
     _finalTempController.dispose();
     _notesController.dispose();
     _searchController.dispose();
+    _ambientTempController.dispose();
+    _probeIdController.dispose();
+    _correctiveActionController.dispose();
     super.dispose();
   }
 
@@ -65,17 +72,11 @@ class _CoolingScreenState extends State<CoolingScreen> {
     final viewModel = context.watch<CoolingViewModel>();
 
     return Scaffold(
-      backgroundColor: AppColors.backgroundGrey,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          "Cooling/Refrigeration",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: AppColors.primaryBlue,
+        title: const Text('Cooling/Refrigeration'),
         leading: IconButton(
-          icon: const Icon(CupertinoIcons.back, color: Colors.white),
+          icon: const Icon(CupertinoIcons.back),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -96,107 +97,54 @@ class _CoolingScreenState extends State<CoolingScreen> {
   }
 
   Widget _buildHeaderSection(ThemeData theme, CoolingViewModel viewModel) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          color: AppColors.primaryBlue,
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Recorded on',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withOpacity(0.8),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () async {
-                      final date = await showDatePicker(
-                        context: context,
-                        initialDate: _selectedDate,
-                        firstDate: DateTime.now().subtract(const Duration(days: 180)),
-                        lastDate: DateTime.now(),
-                        builder: (context, child) => _buildDialogTheme(child),
-                      );
-                      if (date != null) {
-                        setState(() => _selectedDate = date);
-                        _loadRecords();
-                      }
-                    },
-                    child: Row(
-                      children: [
-                        Text(
-                          DateFormat('dd/MM/yyyy').format(_selectedDate),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.edit, color: Colors.white, size: 18),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Done at',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withOpacity(0.8),
-                    ),
-                  ),
-                  Text(
-                    DateFormat('HH:mm').format(DateTime.now()),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+    return ScreenMetaHeader(
+      selectedDate: _selectedDate,
+      onDateTap: () async {
+        final date = await showDatePicker(
+          context: context,
+          initialDate: _selectedDate,
+          firstDate: DateTime.now().subtract(const Duration(days: 180)),
+          lastDate: DateTime.now(),
+          builder: (context, child) => _buildDialogTheme(child),
+        );
+        if (date != null) {
+          setState(() => _selectedDate = date);
+          _loadRecords();
+        }
+      },
     );
   }
 
   Widget _buildRecordsSection(CoolingViewModel viewModel, ThemeData theme) {
     return Expanded(
-      child: Container(
-        width: double.infinity,
-        margin: const EdgeInsets.all(16),
+      child: Padding(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
         child: viewModel.isLoading
             ? const Center(child: CircularProgressIndicator())
             : viewModel.records.isEmpty
                 ? _buildEmptyState(theme)
-                : ListView.separated(
-                    itemCount: viewModel.records.length,
-                    separatorBuilder: (context, index) => const Divider(height: 24),
-                    itemBuilder: (context, index) => _CoolingRecordCard(
-                      record: viewModel.records[index],
-                      onEdit: () => _showEditDialog(viewModel.records[index]),
-                      onDelete: () => _deleteRecord(viewModel.records[index]),
-                    ),
+                : ListView(
+                    children: viewModel.records.map((record) {
+                      final duration = record.coolingDuration;
+                      final hours = duration.inHours;
+                      final minutes = duration.inMinutes.remainder(60);
+                      final meta = <String>[
+                        DateFormat('dd MMM yyyy').format(record.recordDate),
+                        '${hours}h ${minutes}m',
+                        '${record.initialTemperature}°C → ${record.finalTemperature}°C',
+                        '${record.coolingRate.toStringAsFixed(2)}°C/min',
+                        if (record.photoPath != null) 'Photo',
+                        if (record.signaturePath != null) 'Signature',
+                      ];
+                      return RecordDataCard(
+                        title: record.productName,
+                        subtitle: record.coolingMethod,
+                        isCompliant: record.isCompliant,
+                        meta: meta,
+                        onEdit: () => _showEditDialog(record),
+                        onDelete: () => _deleteRecord(record),
+                      );
+                    }).toList(),
                   ),
       ),
     );
@@ -235,38 +183,12 @@ class _CoolingScreenState extends State<CoolingScreen> {
 
   Widget _buildEmptyState(ThemeData theme) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 20),
-          Icon(
-            Icons.ac_unit_outlined,
-            size: 60,
-            color: AppColors.lightGrey,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No cooling records found',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: AppColors.mediumGrey,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryBlue,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            ),
-            onPressed: _showRecordDialog,
-            child: const Text(
-              'Add cooling record',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
+      child: EmptyStateView(
+        icon: Icons.ac_unit_outlined,
+        title: 'No cooling records',
+        message: 'No records found for this date.',
+        actionLabel: 'Add cooling record',
+        onAction: _showRecordDialog,
       ),
     );
   }
@@ -276,6 +198,9 @@ class _CoolingScreenState extends State<CoolingScreen> {
     _initialTempController.clear();
     _finalTempController.clear();
     _notesController.clear();
+    _ambientTempController.clear();
+    _probeIdController.clear();
+    _correctiveActionController.clear();
     _photoFile = null;
     _signatureFile = null;
     _signatureController.clear();
@@ -387,6 +312,33 @@ class _CoolingScreenState extends State<CoolingScreen> {
                       ),
                       suffixText: '°C',
                     ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  TextFormField(
+                    controller: _ambientTempController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Ambient Temperature (°C) (Optional)',
+                      suffixText: '°C',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  TextFormField(
+                    controller: _probeIdController,
+                    decoration: const InputDecoration(
+                      labelText: 'Probe ID (Optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  TextFormField(
+                    controller: _correctiveActionController,
+                    decoration: const InputDecoration(
+                      labelText: 'Corrective Action (Optional)',
+                    ),
+                    maxLines: 2,
                   ),
                   const SizedBox(height: 16),
                   
@@ -555,6 +507,11 @@ class _CoolingScreenState extends State<CoolingScreen> {
                                 );
                                 return;
                               }
+
+                              final ambientTemp = double.tryParse(_ambientTempController.text);
+                              final probeId = _probeIdController.text.trim();
+                              final correctiveAction =
+                                  _correctiveActionController.text.trim();
                               
                               final record = CoolingRecord(
                                 id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -569,6 +526,10 @@ class _CoolingScreenState extends State<CoolingScreen> {
                                 notes: _notesController.text,
                                 photoPath: _photoFile?.path,
                                 signaturePath: _signatureFile?.path,
+                                ambientTemperature: ambientTemp,
+                                probeId: probeId.isEmpty ? null : probeId,
+                                correctiveAction:
+                                    correctiveAction.isEmpty ? null : correctiveAction,
                               );
                               
                               await viewModel.addRecord(record);
@@ -1177,277 +1138,6 @@ class _CoolingScreenState extends State<CoolingScreen> {
         ),
       ),
       child: child!,
-    );
-  }
-}
-
-class _CoolingRecordCard extends StatelessWidget {
-  final CoolingRecord record;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  const _CoolingRecordCard({
-    required this.record,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final duration = record.coolingDuration;
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.lightGrey),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  record.productName,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.edit, size: 20),
-                    onPressed: onEdit,
-                    color: AppColors.primaryBlue,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete, size: 20),
-                    onPressed: onDelete,
-                    color: Colors.red,
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Method: ${record.coolingMethod}',
-            style: theme.textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: record.isCompliant
-                      ? AppColors.successColor.withOpacity(0.1)
-                      : AppColors.errorColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      record.isCompliant ? Icons.check : Icons.warning,
-                      size: 16,
-                      color: record.isCompliant
-                          ? AppColors.successColor
-                          : AppColors.errorColor,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      record.isCompliant ? 'Compliant' : 'Non-Compliant',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: record.isCompliant
-                            ? AppColors.successColor
-                            : AppColors.errorColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.lightGrey.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.timer,
-                      size: 16,
-                      color: AppColors.mediumGrey,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${hours}h ${minutes}m',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.mediumGrey,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.lightGrey.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.thermostat,
-                      size: 16,
-                      color: AppColors.mediumGrey,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${record.initialTemperature}°C → ${record.finalTemperature}°C',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.mediumGrey,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.lightGrey.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.speed,
-                      size: 16,
-                      color: AppColors.mediumGrey,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${record.coolingRate.toStringAsFixed(2)}°C/min',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.mediumGrey,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (record.notes?.isNotEmpty ?? false) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Notes: ${record.notes}',
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-          if (record.photoPath != null || record.signaturePath != null) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                if (record.photoPath != null)
-                  GestureDetector(
-                    onTap: () => _showImageDialog(context, record.photoPath!),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.camera_alt,
-                          size: 16,
-                          color: AppColors.mediumGrey,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Photo',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                if (record.signaturePath != null)
-                  GestureDetector(
-                    onTap: () => _showImageDialog(context, record.signaturePath!),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.draw,
-                          size: 16,
-                          color: AppColors.mediumGrey,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Signature',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  void _showImageDialog(BuildContext context, String path) {
-    showDialog(
-      context: context,
-      builder: (_) => Dialog(
-        child: InteractiveViewer(
-          child: Image.file(
-            File(path),
-            errorBuilder: (_, __, ___) => Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.broken_image, size: 40, color: Colors.grey),
-                  Text(
-                    'Failed to load image',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

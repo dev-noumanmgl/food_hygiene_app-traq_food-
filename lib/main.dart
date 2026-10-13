@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:food_hygiene_app/data/models/user_model.dart';
@@ -33,6 +34,7 @@ import 'package:food_hygiene_app/views/oil_tracking/oil_tracking_screen.dart';
 import 'package:food_hygiene_app/views/reception/reception_screen.dart';
 import 'package:food_hygiene_app/views/traceability/traceability_screen.dart';
 import 'package:food_hygiene_app/views/cooling/cooling_screen.dart';
+import 'package:food_hygiene_app/core/theme/app_theme.dart';
 import 'package:food_hygiene_app/views/splash/splash_screen.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
@@ -79,8 +81,10 @@ Future<void> main() async {
       coolingRepo,
     );
 
-    // Set Stripe publishable key
-    Stripe.publishableKey = "YOUR_STRIPE_PUBLISHABLE_KEY";
+    // Stripe uses dart:io Platform APIs; skip on web
+    if (!kIsWeb) {
+      Stripe.publishableKey = "YOUR_STRIPE_PUBLISHABLE_KEY";
+    }
 
     runApp(
       MyApp(
@@ -163,12 +167,9 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
-        title: 'Food Hygiene Manager',
+        title: 'Traq Food',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          primarySwatch: Colors.blue,
-          visualDensity: VisualDensity.adaptivePlatformDensity,
-        ),
+        theme: AppTheme.light,
         initialRoute: '/',
         routes: {
           '/': (context) => const SplashScreen(),

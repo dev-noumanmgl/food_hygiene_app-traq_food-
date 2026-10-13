@@ -40,6 +40,15 @@ class CoolingRecord {
   @HiveField(11)
   final String? signaturePath;
 
+  @HiveField(12)
+  final double? ambientTemperature;
+
+  @HiveField(13)
+  final String? probeId;
+
+  @HiveField(14)
+  final String? correctiveAction;
+
   CoolingRecord({
     required this.id,
     required this.recordDate,
@@ -53,6 +62,9 @@ class CoolingRecord {
     this.notes,
     this.photoPath,
     this.signaturePath,
+    this.ambientTemperature,
+    this.probeId,
+    this.correctiveAction,
   });
 
   Duration get coolingDuration => endTime.difference(startTime);
@@ -80,6 +92,9 @@ class CoolingRecord {
     String? notes,
     String? photoPath,
     String? signaturePath,
+    double? ambientTemperature,
+    String? probeId,
+    String? correctiveAction,
   }) {
     return CoolingRecord(
       id: id,
@@ -94,6 +109,9 @@ class CoolingRecord {
       notes: notes ?? this.notes,
       photoPath: photoPath ?? this.photoPath,
       signaturePath: signaturePath ?? this.signaturePath,
+      ambientTemperature: ambientTemperature ?? this.ambientTemperature,
+      probeId: probeId ?? this.probeId,
+      correctiveAction: correctiveAction ?? this.correctiveAction,
     );
   }
 }

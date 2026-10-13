@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:food_hygiene_app/core/colors/app_colors.dart';
+import 'package:food_hygiene_app/core/widgets/app_widgets.dart';
 import 'package:food_hygiene_app/data/models/oil_model.dart';
 import 'package:food_hygiene_app/view_models/oil_tracking_view_model.dart';
 import 'package:image_picker/image_picker.dart';
@@ -27,10 +28,27 @@ class _OilScreenState extends State<OilScreen> {
   final TextEditingController _notesController = TextEditingController();
   final TextEditingController _maxUsageController = TextEditingController(text: '20');
   final TextEditingController _polarityController = TextEditingController();
+  final TextEditingController _oilBrandController = TextEditingController();
   File? _photoFile;
   File? _signatureFile;
   String _selectedControlType = 'Change + cleaning';
+  String? _selectedKitchenArea;
+  String? _selectedFilterStatus;
   bool _isSaving = false;
+
+  final List<String> _kitchenAreas = [
+    'Main Kitchen',
+    'Prep Area',
+    'Fry Station',
+    'Back of House',
+  ];
+
+  final List<String> _filterStatuses = [
+    'Clean',
+    'Due for change',
+    'Replaced',
+    'Not applicable',
+  ];
 
   final List<String> _controlTypes = [
     'Change + cleaning',
@@ -54,6 +72,7 @@ class _OilScreenState extends State<OilScreen> {
     _notesController.dispose();
     _maxUsageController.dispose();
     _polarityController.dispose();
+    _oilBrandController.dispose();
     super.dispose();
   }
 
@@ -68,17 +87,11 @@ class _OilScreenState extends State<OilScreen> {
     final viewModel = context.watch<OilViewModel>();
 
     return Scaffold(
-      backgroundColor: AppColors.backgroundGrey,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          "Oil Tracking",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: AppColors.primaryBlue,
+        title: const Text('Oil Tracking'),
         leading: IconButton(
-          icon: const Icon(CupertinoIcons.back, color: Colors.white),
+          icon: const Icon(CupertinoIcons.back),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -112,71 +125,20 @@ class _OilScreenState extends State<OilScreen> {
   }
 
   Widget _buildHeaderSection(ThemeData theme, OilViewModel viewModel) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      color: AppColors.primaryBlue,
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Recorded on',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withOpacity(0.8),
-                ),
-              ),
-              GestureDetector(
-                onTap: () async {
-                  final date = await showDatePicker(
-                    context: context,
-                    initialDate: _selectedDate,
-                    firstDate: DateTime.now().subtract(
-                      const Duration(days: 180),
-                  ), lastDate: DateTime.now(),
-                  );
-                  if (date != null) {
-                    setState(() => _selectedDate = date);
-                    _loadRecords();
-                  }
-                },
-                child: Row(
-                  children: [
-                    Text(
-                      DateFormat('dd/MM/yyyy').format(_selectedDate),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.edit, color: Colors.white, size: 18),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Done at',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withOpacity(0.8),
-                ),
-              ),
-              Text(
-                DateFormat('HH:mm').format(DateTime.now()),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return ScreenMetaHeader(
+      selectedDate: _selectedDate,
+      onDateTap: () async {
+        final date = await showDatePicker(
+          context: context,
+          initialDate: _selectedDate,
+          firstDate: DateTime.now().subtract(const Duration(days: 180)),
+          lastDate: DateTime.now(),
+        );
+        if (date != null) {
+          setState(() => _selectedDate = date);
+          _loadRecords();
+        }
+      },
     );
   }
 
@@ -208,15 +170,9 @@ class _OilScreenState extends State<OilScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.cardBorder),
       ),
       margin: const EdgeInsets.all(16),
       child: Column(
@@ -281,86 +237,64 @@ class _OilScreenState extends State<OilScreen> {
   }
 
   Widget _buildRecordsSection(OilViewModel viewModel, ThemeData theme) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: _selectedFryer == null
-          ? _buildEmptyState(theme, 'Select a fryer to view records')
+          ? EmptyStateView(
+              icon: Icons.fastfood_outlined,
+              title: 'Select a fryer',
+              message: 'Choose a fryer above to view oil records.',
+            )
           : viewModel.isLoading
               ? const Center(child: CircularProgressIndicator())
               : viewModel.oilRecords.isEmpty
-                  ? _buildEmptyState(theme, 'No records found for selected fryer')
+                  ? EmptyStateView(
+                      icon: Icons.fastfood_outlined,
+                      title: 'No records',
+                      message: 'No oil records for this fryer yet.',
+                      actionLabel: 'Add oil change record',
+                      onAction: _showRecordDialog,
+                    )
                   : Column(
                       children: viewModel.oilRecords.map((record) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: _OilRecordCard(
-                            record: record,
-                            onEdit: () => _showEditDialog(record),
-                            onIncrement: () async {
+                        final meta = <String>[
+                          DateFormat('dd MMM yyyy').format(record.recordDate),
+                          record.controlType,
+                          'Usage ${record.usageCount}/${record.maxUsage}',
+                          if (record.polarity != null)
+                            'Polarity ${record.polarity}%',
+                          if (record.photoPath != null) 'Photo',
+                          if (record.signaturePath != null) 'Signature',
+                        ];
+                        return RecordDataCard(
+                          title: record.fryerName,
+                          subtitle: record.notes.isNotEmpty ? record.notes : null,
+                          isCompliant: !record.needsReplacement,
+                          statusLabel: record.needsReplacement
+                              ? 'Needs replacement'
+                              : '${record.usageCount}/${record.maxUsage} uses',
+                          meta: meta,
+                          leading: IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Increment usage',
+                            onPressed: () async {
                               await viewModel.incrementUsage(_selectedFryer!);
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Usage count increased')),
+                                  const SnackBar(
+                                    content: Text('Usage count increased'),
+                                  ),
                                 );
                               }
                             },
-                            onDelete: () => _confirmDeleteRecord(record),
+                            icon: const Icon(Icons.add_circle_outline, size: 22),
+                            color: AppColors.primary,
                           ),
+                          onEdit: () => _showEditDialog(record),
+                          onDelete: () => _confirmDeleteRecord(record),
                         );
                       }).toList(),
                     ),
-    );
-  }
-
-  Widget _buildEmptyState(ThemeData theme, String message) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 40),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.fastfood_outlined, size: 60, color: AppColors.lightGrey),
-          const SizedBox(height: 16),
-          Text(
-            message,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: AppColors.mediumGrey,
-            ),
-          ),
-          if (_selectedFryer != null) ...[
-            const SizedBox(height: 16),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryBlue,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 12,
-                ),
-              ),
-              onPressed: _showRecordDialog,
-              child: const Text(
-                'Add oil change record',
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 
@@ -523,6 +457,9 @@ class _OilScreenState extends State<OilScreen> {
     _notesController.clear();
     _maxUsageController.text = '20';
     _polarityController.clear();
+    _oilBrandController.clear();
+    _selectedKitchenArea = null;
+    _selectedFilterStatus = null;
     _photoFile = null;
     _signatureFile = null;
     _signatureController.clear();
@@ -605,6 +542,48 @@ class _OilScreenState extends State<OilScreen> {
                         horizontal: 16,
                         vertical: 14,
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  TextFormField(
+                    controller: _oilBrandController,
+                    decoration: const InputDecoration(
+                      labelText: 'Oil Brand (Optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  DropdownButtonFormField<String>(
+                    value: _selectedKitchenArea,
+                    items: _kitchenAreas.map((area) {
+                      return DropdownMenuItem<String>(
+                        value: area,
+                        child: Text(area),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      setState(() => _selectedKitchenArea = value);
+                    },
+                    decoration: const InputDecoration(
+                      labelText: 'Kitchen Area (Optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  DropdownButtonFormField<String>(
+                    value: _selectedFilterStatus,
+                    items: _filterStatuses.map((status) {
+                      return DropdownMenuItem<String>(
+                        value: status,
+                        child: Text(status),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      setState(() => _selectedFilterStatus = value);
+                    },
+                    decoration: const InputDecoration(
+                      labelText: 'Filter Status (Optional)',
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -703,6 +682,7 @@ class _OilScreenState extends State<OilScreen> {
                                 context,
                                 listen: false,
                               );
+                              final oilBrand = _oilBrandController.text.trim();
                               final record = OilRecord(
                                 id: DateTime.now().millisecondsSinceEpoch.toString(),
                                 fryerName: _selectedFryer!,
@@ -715,6 +695,9 @@ class _OilScreenState extends State<OilScreen> {
                                 signaturePath: _signatureFile?.path,
                                 controlType: _selectedControlType,
                                 polarity: polarity,
+                                oilBrand: oilBrand.isEmpty ? null : oilBrand,
+                                kitchenArea: _selectedKitchenArea,
+                                filterStatus: _selectedFilterStatus,
                               );
 
                               await viewModel.addOilRecord(record);
@@ -1248,172 +1231,6 @@ class _FryerRadio extends StatelessWidget {
           const SizedBox(width: 8),
           Text(fryer, style: Theme.of(context).textTheme.bodyMedium),
         ],
-      ),
-    );
-  }
-}
-
-class _OilRecordCard extends StatelessWidget {
-  final OilRecord record;
-  final VoidCallback onEdit;
-  final VoidCallback onIncrement;
-  final VoidCallback onDelete;
-
-  const _OilRecordCard({
-    required this.record,
-    required this.onEdit,
-    required this.onIncrement,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final progress = record.usagePercentage;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.lightGrey),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Fryer: ${record.fryerName}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.add, size: 20),
-                    onPressed: onIncrement,
-                    color: AppColors.primaryBlue,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.edit, size: 20),
-                    onPressed: onEdit,
-                    color: AppColors.primaryBlue,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete, size: 20),
-                    onPressed: onDelete,
-                    color: Colors.red,
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Recorded on: ${DateFormat('dd/MM/yyyy').format(record.recordDate)}',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Control Type: ${record.controlType}',
-            style: theme.textTheme.bodySmall,
-          ),
-          if (record.polarity != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Polarity: ${record.polarity}%',
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-          const SizedBox(height: 8),
-          LinearProgressIndicator(
-            value: progress,
-            backgroundColor: AppColors.lightGrey,
-            color: progress > 0.8 ? Colors.red : AppColors.primaryBlue,
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Usage: ${record.usageCount}/${record.maxUsage}',
-                style: theme.textTheme.bodySmall,
-              ),
-              if (record.needsReplacement)
-                Text(
-                  'NEEDS REPLACEMENT',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.red,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-            ],
-          ),
-          if (record.notes.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('Notes: ${record.notes}', style: theme.textTheme.bodySmall),
-          ],
-          if (record.photoPath != null || record.signaturePath != null) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                if (record.photoPath != null)
-                  GestureDetector(
-                    onTap: () => _showImageDialog(context, record.photoPath!),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.camera_alt, size: 16, color: AppColors.mediumGrey),
-                        const SizedBox(width: 4),
-                        Text('Photo', style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-                if (record.signaturePath != null)
-                  GestureDetector(
-                    onTap: () => _showImageDialog(context, record.signaturePath!),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.draw, size: 16, color: AppColors.mediumGrey),
-                        const SizedBox(width: 4),
-                        Text('Signature', style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  void _showImageDialog(BuildContext context, String path) {
-    showDialog(
-      context: context,
-      builder: (_) => Dialog(
-        child: InteractiveViewer(
-          child: Image.file(
-            File(path),
-            errorBuilder: (_, __, ___) => Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.broken_image, size: 40, color: Colors.grey),
-                  const SizedBox(height: 8),
-                  const Text('Failed to load image'),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

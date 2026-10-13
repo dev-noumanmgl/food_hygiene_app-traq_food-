@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:food_hygiene_app/core/colors/app_colors.dart';
+import 'package:food_hygiene_app/core/widgets/app_widgets.dart';
 import 'package:food_hygiene_app/view_models/profile_view_model.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -59,63 +60,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final viewModel = context.watch<ProfileViewModel>();
 
     return Scaffold(
-      body: Container(
-        height: MediaQuery.of(context).size.height,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [AppColors.gradientStart, Colors.white, Colors.white],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              children: [
-                // Back button and title
-                const Center(
-                  child: Text(
-                    'My Profile',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'My Profile',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
                 ),
-                const SizedBox(height: 24),
-
-                // Profile card
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black12,
-                        blurRadius: 10,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      // Profile header
-                      _buildProfileHeader(theme),
-                      const SizedBox(height: 24),
-
-                      // Profile form
-                      _buildProfileForm(theme, viewModel),
-
-                      // Action buttons
-                      _buildActionButtons(viewModel),
-                    ],
-                  ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Manage your account & security',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 22),
+              AppSurfaceCard(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  children: [
+                    _buildProfileHeader(theme),
+                    const SizedBox(height: 24),
+                    _buildProfileForm(theme, viewModel),
+                    _buildActionButtons(viewModel),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -142,8 +120,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             CircleAvatar(
               radius: 50,
-              backgroundColor: AppColors.primaryBlue.withOpacity(0.2),
-              child: Icon(Icons.person, size: 50, color: AppColors.primaryBlue),
+              backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+              child: Icon(Icons.person, size: 50, color: AppColors.primary),
             ),
             const SizedBox(height: 16),
             Text(
@@ -372,7 +350,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         hintText: hint,
         hintStyle: const TextStyle(color: Colors.black54),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppColors.surfaceMuted,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: Colors.grey.shade300),

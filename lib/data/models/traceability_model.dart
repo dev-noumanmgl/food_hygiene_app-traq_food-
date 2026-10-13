@@ -37,6 +37,18 @@ class TraceabilityRecord {
   @HiveField(10)
   final String? signaturePath;
 
+  @HiveField(11)
+  final String? quantity;
+
+  @HiveField(12)
+  final DateTime? receivedDate;
+
+  @HiveField(13)
+  final String? allergenInfo;
+
+  @HiveField(14)
+  final String? destination;
+
   TraceabilityRecord({
     required this.id,
     required this.recordDate,
@@ -49,6 +61,10 @@ class TraceabilityRecord {
     this.notes,
     this.photoPath,
     this.signaturePath,
+    this.quantity,
+    this.receivedDate,
+    this.allergenInfo,
+    this.destination,
   });
 
   Map<String, dynamic> toMap() {
@@ -64,6 +80,10 @@ class TraceabilityRecord {
       'notes': notes,
       'photoPath': photoPath,
       'signaturePath': signaturePath,
+      'quantity': quantity,
+      'receivedDate': receivedDate?.toIso8601String(),
+      'allergenInfo': allergenInfo,
+      'destination': destination,
     };
   }
 
@@ -78,6 +98,10 @@ class TraceabilityRecord {
     String? notes,
     String? photoPath,
     String? signaturePath,
+    String? quantity,
+    DateTime? receivedDate,
+    String? allergenInfo,
+    String? destination,
   }) {
     return TraceabilityRecord(
       id: id,
@@ -91,6 +115,10 @@ class TraceabilityRecord {
       notes: notes ?? this.notes,
       photoPath: photoPath ?? this.photoPath,
       signaturePath: signaturePath ?? this.signaturePath,
+      quantity: quantity ?? this.quantity,
+      receivedDate: receivedDate ?? this.receivedDate,
+      allergenInfo: allergenInfo ?? this.allergenInfo,
+      destination: destination ?? this.destination,
     );
   }
 }

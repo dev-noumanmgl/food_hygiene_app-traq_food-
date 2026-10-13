@@ -26,13 +26,19 @@ class ReceptionRecordAdapter extends TypeAdapter<ReceptionRecord> {
       recordedBy: fields[6] as String,
       deliveryNotePath: fields[7] as String?,
       signaturePath: fields[8] as String?,
+      productTemperature: fields[9] as double?,
+      batchNumber: fields[10] as String?,
+      quantity: fields[11] as String?,
+      expiryDate: fields[12] as DateTime?,
+      vehicleTemperature: fields[13] as double?,
+      packagingCondition: fields[14] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ReceptionRecord obj) {
     writer
-      ..writeByte(9)
+      ..writeByte(15)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -50,7 +56,19 @@ class ReceptionRecordAdapter extends TypeAdapter<ReceptionRecord> {
       ..writeByte(7)
       ..write(obj.deliveryNotePath)
       ..writeByte(8)
-      ..write(obj.signaturePath);
+      ..write(obj.signaturePath)
+      ..writeByte(9)
+      ..write(obj.productTemperature)
+      ..writeByte(10)
+      ..write(obj.batchNumber)
+      ..writeByte(11)
+      ..write(obj.quantity)
+      ..writeByte(12)
+      ..write(obj.expiryDate)
+      ..writeByte(13)
+      ..write(obj.vehicleTemperature)
+      ..writeByte(14)
+      ..write(obj.packagingCondition);
   }
 
   @override

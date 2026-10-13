@@ -20,12 +20,28 @@ class TemperatureRecord {
   @HiveField(4)
   final String deviceType;
 
+  @HiveField(5)
+  final String? notes;
+
+  @HiveField(6)
+  final String? location;
+
+  @HiveField(7)
+  final String? correctiveAction;
+
+  @HiveField(8)
+  final String? checkShift;
+
   TemperatureRecord({
     required this.deviceName,
     required this.temperature,
     required this.timestamp,
     required this.recordedBy,
     required this.deviceType,
+    this.notes,
+    this.location,
+    this.correctiveAction,
+    this.checkShift,
   });
 
   bool get isCompliant {
@@ -42,8 +58,9 @@ class TemperatureRecord {
   }
 
   String get formattedTemperature => '${temperature.toStringAsFixed(1)}°C';
-  
-  String get formattedTimestamp => DateFormat('dd/MM/yyyy - HH:mm').format(timestamp);
+
+  String get formattedTimestamp =>
+      DateFormat('dd/MM/yyyy - HH:mm').format(timestamp);
 
   TemperatureRecord copyWith({
     String? deviceName,
@@ -51,6 +68,10 @@ class TemperatureRecord {
     DateTime? timestamp,
     String? recordedBy,
     String? deviceType,
+    String? notes,
+    String? location,
+    String? correctiveAction,
+    String? checkShift,
   }) {
     return TemperatureRecord(
       deviceName: deviceName ?? this.deviceName,
@@ -58,6 +79,10 @@ class TemperatureRecord {
       timestamp: timestamp ?? this.timestamp,
       recordedBy: recordedBy ?? this.recordedBy,
       deviceType: deviceType ?? this.deviceType,
+      notes: notes ?? this.notes,
+      location: location ?? this.location,
+      correctiveAction: correctiveAction ?? this.correctiveAction,
+      checkShift: checkShift ?? this.checkShift,
     );
   }
 }
